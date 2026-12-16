@@ -7,10 +7,36 @@ instance uniform vec3 pivot = vec3(0.0);
 uniform sampler2D bristle : filter_linear_mipmap, repeat_enable;
 uniform vec4 disposition = vec4(0.0); // kept, anticipation, strike, recoil
 uniform vec2 beat = vec2(0.0);
+uniform vec3 contact = vec3(0.0);
+uniform vec3 fracture = vec3(0.0); // light, seconds since contact, separation
 varying vec3 rest;
 
 void vertex() {
 	rest = VERTEX + pivot;
+}
+
+// Cut a solid mosaic through the bind pose. The two closest seeds agree
+// at a fracture line; the nearest also gives each chip its own release time.
+vec2 porcelain(vec3 p) {
+	vec3 cell = floor(p);
+	vec3 local = fract(p);
+	vec2 nearest = vec2(10.0);
+	float shard = 0.0;
+	for (int i = 0; i < 27; i++) {
+		vec3 offset = vec3(float(i % 3), float((i / 3) % 3), float(i / 9)) - 1.0;
+		vec3 h = fract((cell + offset + 13.17) * vec3(0.1031, 0.11369, 0.13787));
+		h += dot(h, h.yzx + 19.19);
+		vec3 jitter = fract((h.xxy + h.yzz) * h.zyx);
+		vec3 v = offset + 0.17 + jitter * 0.66 - local;
+		float d = dot(v, v);
+		if (d < nearest.x) {
+			nearest = vec2(d, nearest.x);
+			shard = jitter.z;
+		} else {
+			nearest.y = min(nearest.y, d);
+		}
+	}
+	return vec2(nearest.y - nearest.x, shard);
 }
 
 void fragment() {
@@ -52,4 +78,31 @@ void fragment() {
 		+ edge * (moon * 0.11 + dye * (0.23 + polish * 0.33))
 		+ accents * (0.039 + edge * 0.73 + min(fire, 1.0) * 0.32)
 		+ disposition.w * vec3(0.63, 0.125, 0.107) * (0.35 + edge);
+	if (fracture.x > 0.0 || fracture.z > 0.0) {
+		vec2 chip = porcelain(rest * vec3(6.1, 5.4, 6.1) + 0.067 * grain);
+		float aa = clamp(length(fwidth(rest)) * 2.6, 0.006, 0.105);
+		float seam = 1.0 - smoothstep(0.018, 0.042 + aa, chip.x);
+		float lip = 1.0 - smoothstep(0.04, 0.14 + aa, chip.x);
+		// A pearl-white front runs out from the struck side and cools to
+		// amber in the fissures. Leave the original paint between them.
+		float wave = fracture.y * 7.1 + 0.15 - distance(rest, contact);
+		float front = 1.0 - smoothstep(0.0, 0.21, abs(wave));
+		float heat = fracture.x * smoothstep(-0.15, 0.04, wave);
+		float rim = 0.0;
+		if (fracture.z > 0.0) {
+			// Open the seams first, then shed uneven, opaque flakes without
+			// moving the joints or pushing the portrait into the alpha pass.
+			float life = 0.56 * chip.y + 0.20 * clamp(rest.y, 0.0, 1.0)
+				+ 0.24 * smoothstep(0.0, 0.36, chip.x) - fracture.z;
+			if (life < 0.0 || chip.x < 0.077 * fracture.z) {
+				discard;
+			}
+			rim = 1.0 - smoothstep(0.0, 0.085, life);
+		}
+		vec3 pearl = vec3(1.0, 0.87, 0.66);
+		ALBEDO *= 1.0 - 0.49 * lip * min(heat, 1.0);
+		ROUGHNESS = mix(ROUGHNESS, 0.18, lip * min(heat, 1.0));
+		EMISSION += mix(amber, pearl, front) * heat * (2.8 * seam + 0.24 * lip)
+			+ pearl * (fracture.x * front * (0.17 + 0.41 * edge) + 1.35 * rim);
+	}
 }

@@ -79,12 +79,16 @@ func _settle(kept: bool) -> void:
 func _hit(_kind: String) -> void:
 	if done:
 		return
-	hp -= 2 if state in ["recover", "stagger", "winded"] else 1
+	var power := 2 if state in ["recover", "stagger", "winded"] else 1
+	hp -= power
 	flash = 1.0
 	w.sound("wick_hurt", body.position)
 	if hp <= 0:
 		_settle(false)
 	else:
+		var away: Vector3 = body.global_position - w.p.global_position
+		away.y = 0.0
+		w.cast.impact(body, away, power)
 		signs.burst(body.position + Vector3.UP, Signs.ROSE, 0.55)
 
 
@@ -281,7 +285,7 @@ func _pose(dt: float) -> void:
 			lean = -0.18 + sin(left * 40.0) * 0.025
 			var wave := fposmod(1.5 - left, 0.5) * 2.0
 			signs.warning(tell, body.position + Vector3.UP * 0.08, facing, wave, 1.0 + 6.5 * wave)
-	# The cast faces +Z: positive X rotation pitches the shoulders forward.
-	body.rotation.x = lerpf(body.rotation.x, -lean - flash * 0.25, 1.0 - exp(-17.0 * dt))
+	# The cast reads this lean as the reach cue. Recoil lives below it.
+	body.rotation.x = lerpf(body.rotation.x, -lean, 1.0 - exp(-17.0 * dt))
 	glow.position = body.position + Vector3.UP * 1.6 + facing * 0.6
 	glow.light_energy = energy + flash * 1.4

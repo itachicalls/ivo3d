@@ -4,6 +4,7 @@ extends Node3D
 const SILK_SHADER := preload("res://keeper/silk.gdshader")
 const GLASS_SHADER := preload("res://keeper/bubble.gdshader")
 const HIP := 0.812
+const HURT_LENGTH := 0.52
 
 
 class Leg:
@@ -120,6 +121,9 @@ var _impact := 0.0
 var _previous_strike := 0.0
 var _since_strike := 1.0
 var _combo := 0
+var _hurt_age := HURT_LENGTH
+var _hurt_push := Vector3.ZERO
+var _hurt_still := false
 
 
 func _ready() -> void:
@@ -206,6 +210,20 @@ func hand_position(right: bool) -> Vector3:
 	return _carrying.wrist.to_global(_grip) if right else _free.wrist.to_global(Vector3(0.0, -0.069, 0.0))
 
 
+## World-space recoil, away from the source. The next pose advances the hit;
+## the animation never moves the controller or changes its action timers.
+func flinch(direction: Vector3, reduced_motion := false) -> void:
+	direction.y = 0.0
+	_hurt_push = global_basis.z if direction.is_zero_approx() else direction.normalized()
+	_hurt_still = reduced_motion
+	_hurt_age = 0.0
+
+
+func _clear_flinch() -> void:
+	_hurt_age = HURT_LENGTH
+	_cloth.set_shader_parameter("impact", Vector4.ZERO)
+
+
 func _hang(hand: Basis, arc: float, offset := Vector3.ZERO) -> void:
 	# Solve gravity in portrait space. Only rotate around the grip's X axis;
 	# parenting the lamp to a yawed shot must not alter the swing or beam.
@@ -232,6 +250,8 @@ func _release(open: float, opacity: float) -> void:
 func perform(dt: float, gesture: String, amount: float) -> void:
 	# Standalone, scrub-friendly cinema track. Amount controls the action
 	# directly, while dt drives breathing, flame, and loose cloth only.
+	if _hurt_age < HURT_LENGTH:
+		_clear_flinch()
 	dt = clampf(dt, 0.0, 0.05)
 	_clock += dt
 	var t := clampf(amount, 0.0, 1.0)
@@ -279,6 +299,7 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var dt := clampf(delta, 0.0, 0.05)
 	var blend := 1.0 if reset else 1.0 - exp(-19.0 * dt)
 	if reset:
+		_clear_flinch()
 		_landing = 1.0
 		_swing = 0.0
 		_swing_rate = 0.0
@@ -325,6 +346,28 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var power := 1.22 if _combo == 2 else 1.0
 	var under := -1.0 if _combo == 1 else 1.0
 
+	# The shoulders give first, then the knees catch the weight. Track the
+	# original impulse through turns; loose parts lag and swing past neutral.
+	var push := Vector3.ZERO
+	var jolt := 0.0
+	var brace := 0.0
+	var echo := 0.0
+	if _hurt_age < HURT_LENGTH:
+		_hurt_age = minf(HURT_LENGTH, _hurt_age + dt)
+		var t := _hurt_age
+		brace = smoothstep(0.015, 0.165, t) * (1.0 - smoothstep(0.19, 0.47, t))
+		var heat: float
+		if _hurt_still:
+			brace *= 0.24
+			heat = brace
+		else:
+			push = global_basis.transposed() * _hurt_push
+			jolt = smoothstep(0.0, 0.055, t) * (1.0 - smoothstep(0.055, 0.21, t))
+			echo = (smoothstep(0.025, 0.12, t) - 1.48 * smoothstep(0.12, 0.29, t)
+					+ 0.48 * smoothstep(0.29, HURT_LENGTH, t))
+			heat = smoothstep(0.0, 0.045, t) * (1.0 - smoothstep(0.23, 0.43, t))
+		_cloth.set_shader_parameter("impact", Vector4(push.x, push.z, t, heat) if heat > 0.0 else Vector4.ZERO)
+
 	var height := HIP - 0.003 + 0.003 * idle * cos(_clock * 2.08)
 	height += _walk * (1.0 - _air) * (-0.038 + 0.014 * run - (0.03 + 0.024 * run) * cos(2.0 * TAU * _cycle))
 	height -= 0.123 * settle + 0.062 * _ward + 0.04 * cut
@@ -332,34 +375,47 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var reach_l := _left.target(_cycle, step, _walk, run, flight, rise, 1.0)
 	var reach_r := _right.target(fposmod(_cycle + 0.5, 1.0), step, _walk, run, flight, rise, -1.0)
 	height = minf(height, minf(reach_l, reach_r))
+	# Compress at the hip, leaving the gait's ankle targets alone.
+	height -= minf(maxf(0.0, height - 0.60), (0.024 * jolt + 0.093 * brace) * (1.0 - flight))
 	var knee_l := _left.solve(height)
 	var knee_r := _right.solve(height)
 	var lean := -0.009 * breath - 0.18 * pace - 0.19 * settle - 0.09 * _ward
 	lean += 0.06 * _open + 0.12 * windup - 0.24 * cut + 0.09 * rise * _air
 	var twist := 0.14 * beat + (cut * 0.48 - windup * 0.38) * power - 0.21 * _ward
-	_torso.position.y = height
-	_torso.rotation = Vector3(lean, twist, 0.038 * beat + 0.028 * _open - 0.07 * cut)
-	_head.rotation = Vector3(-0.68 * lean - 0.12 * _ward + 0.023 * breath - 0.075 * settle,
+	var gaze := Vector3(-0.68 * lean - 0.12 * _ward + 0.023 * breath - 0.075 * settle,
 			-0.72 * twist + idle * 0.085 * sin(0.83 * _clock), 0.027 * sin(1.61 * _clock) - 0.055 * _open)
 	_sway = lerpf(_sway, twist, 1.0 - exp(-7.0 * dt))
+	_head.rotation = gaze + Vector3(push.z * (0.16 * echo - 0.10 * jolt) - 0.24 * brace,
+			push.x * (0.15 * brace - 0.14 * jolt), push.x * (0.11 * jolt - 0.17 * echo))
+	lean += push.z * 0.32 * jolt - 0.17 * brace
+	twist += (0.24 * push.x + 0.12 * push.z) * jolt - 0.14 * brace
+	var roll := 0.038 * beat + 0.028 * _open - 0.07 * cut - push.x * (0.31 * jolt + 0.06 * brace)
+	_torso.position.y = height
+	_torso.rotation = Vector3(lean, twist, roll)
 	_silk.rotation = Vector3(-0.71 * lean, -0.4 * twist, -0.42 * _torso.rotation.z)
 	_cloth.set_shader_parameter("wind", Vector4(_clock, _trail, _air * (0.7 - 0.3 * rise) + settle * 0.35, _sway - twist))
-	_cloth.set_shader_parameter("fold", Vector4(knee_l, knee_r, _ward, beat))
+	_cloth.set_shader_parameter("fold", Vector4(knee_l, knee_r, maxf(_ward, 0.46 * brace), beat))
 
 	var lag := cos(TAU * _cycle - 0.39) * _walk * (1.0 - _air)
-	var free_swing := (1.0 - _ward) * (0.41 + 0.39 * run)
-	_free.bend(-0.17 - beat * free_swing + 1.09 * _ward - 0.48 * cut + 0.035 * breath,
-			-0.47 - 0.48 * _air - 0.21 * _ward, 0.48 - lag * free_swing + 0.46 * run + 1.45 * _ward
-			+ 0.17 * settle - 0.32 * follow, -0.24 + 1.02 * _ward - 0.35 * _air,
-			-0.07 - 0.12 * lag + 0.21 * _ward + 0.038 * breath, 0.13 + 0.38 * _ward + 0.12 * lag)
+	# Draw the free forearm across the bib and keep the lamp clear of it.
+	var shield := brace * (1.0 - _ward)
+	var free_swing := (1.0 - _ward - shield) * (0.41 + 0.39 * run)
+	_free.bend(-0.17 - beat * free_swing + 1.09 * _ward - 0.48 * cut + 0.035 * breath + 0.61 * shield,
+			-0.47 - 0.48 * _air - 0.21 * _ward - 0.33 * jolt + 0.21 * shield,
+			0.48 - lag * free_swing + 0.46 * run + 1.45 * _ward + 0.17 * settle - 0.32 * follow + 1.29 * shield,
+			-0.24 + 1.02 * _ward - 0.35 * _air + 1.08 * shield,
+			-0.07 - 0.12 * lag + 0.21 * _ward + 0.038 * breath + 0.19 * shield,
+			0.13 + 0.38 * _ward + 0.12 * lag + 0.49 * shield)
 	var carry := (1.0 - _open) * (1.0 - cut)
 	var counter := beat * carry
 	var aim := _open * (1.0 - cut) * (1.0 - windup)
+	var tuck := carry * brace
 	var hand := _carrying.bend(0.17 + counter * 0.27 + 1.21 * aim + 0.29 * _ward
-			- 0.54 * windup + 1.24 * cut - 0.18 * recoil, 0.71 - 0.29 * aim + 0.32 * windup - 0.46 * cut,
+			- 0.54 * windup + 1.24 * cut - 0.18 * recoil - 0.32 * tuck,
+			0.71 - 0.29 * aim + 0.32 * windup - 0.46 * cut + 0.27 * jolt - 0.22 * tuck,
 			1.24 + lag * carry * 0.19 + 0.045 * breath + 0.87 * aim + 0.19 * _air
-			+ 0.22 * _ward + under * (0.49 * windup - 0.18 * cut) + 0.48 * cut - 0.19 * settle,
-			0.46 - 0.28 * aim + 0.19 * windup - 0.54 * cut - 0.17 * follow,
+			+ 0.22 * _ward + under * (0.49 * windup - 0.18 * cut) + 0.48 * cut - 0.19 * settle + 0.46 * tuck,
+			0.46 - 0.28 * aim + 0.19 * windup - 0.54 * cut - 0.17 * follow + 0.19 * echo,
 			0.14 - 0.24 * aim - 0.21 * follow + 0.13 * recoil + 0.047 * lag, 0.08 * windup, true)
 	# A damped pendulum driven by changes of pace and the wrist, not world yaw.
 	_swing_rate -= clampf((speed - _prev_speed) * 0.45, -1.8, 1.8)
@@ -369,6 +425,7 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	_swing = clampf(_swing + _swing_rate * dt, -0.55, 0.55)
 	var arc := carry * _swing + 0.28 * aim - 0.61 * windup
 	arc += power * (1.29 - under * 0.33) * (0.71 * cut + 0.29 * follow) - 0.23 * recoil
+	arc += 0.52 * echo * push.dot((_torso.basis * hand).x.cross(Vector3.UP))
 	_hang(hand, arc)
 	_illuminate(clampf(soot, 0.0, 1.0), cut)
 

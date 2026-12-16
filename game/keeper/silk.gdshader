@@ -9,8 +9,12 @@ varying vec3 grain_normal;
 // displacement field. VERTEX is relative to the collar, +Z downwind.
 uniform vec4 wind; // elapsed, pace, buoyancy, turning
 uniform vec4 fold; // left knee, right knee, raised ward, step
+uniform vec4 impact; // local recoil XZ, age in seconds, ember strength
+varying float ember;
 
-void drape(inout vec3 pos, inout vec3 normal) {
+float drape(inout vec3 pos, inout vec3 normal) {
+	vec2 panel = pos.xz;
+	float heat = 0.0;
 	float depth = clamp(-pos.y, 0.0, 1.15);
 	float free = smoothstep(0.17, 1.1, depth);
 	float aft = smoothstep(-0.12, 0.12, pos.z);
@@ -27,14 +31,28 @@ void drape(inout vec3 pos, inout vec3 normal) {
 	pos.x += free * pos.x * (wind.z * 0.46 + wind.y * 0.1) - 0.145 * ward;
 	pos.y += free * (aft * drift * 0.54 + wind.z * 0.13 + 0.45 * wave) + 0.27 * ward;
 	normal.y += (aft * drift + wave) * free * normal.z;
+	if (impact.w > 0.0) {
+		// One oblique fold travels from the struck shoulder to the far hem.
+		// Zero recoil keeps the thread warm but stationary on still pages.
+		float motion = length(impact.xy);
+		float front = depth + 0.55 * dot(panel, impact.xy) - 3.65 * impact.z;
+		float crest = 1.0 - smoothstep(0.0, 0.36, abs(front));
+		heat = mix(1.0, crest, motion) * impact.w;
+		float billow = free * heat * motion;
+		pos.xz -= impact.xy * 0.087 * billow;
+		pos.y += 0.063 * billow;
+		normal.y += 0.38 * billow * dot(normal.xz, impact.xy);
+	}
 	normal = normalize(normal);
+	return heat;
 }
 
 void vertex() {
 	rest = VERTEX;
 	grain_normal = NORMAL;
+	ember = 0.0;
 	if (surface_kind == 0) {
-		drape(VERTEX, NORMAL);
+		ember = drape(VERTEX, NORMAL);
 	}
 }
 
@@ -71,6 +89,9 @@ void fragment() {
 	RIM = 0.18;
 	RIM_TINT = 0.64;
 	EMISSION = color * 0.065;
+	// Pick out the painted gold stitching, leaving the purple silk dark.
+	float thread = smoothstep(0.055, 0.31, color.r - color.b);
+	EMISSION += vec3(1.0, 0.24, 0.045) * ember * (0.075 + 1.38 * thread);
 	if (surface_kind == 2) {
 		ROUGHNESS = 0.53 - grain;
 		SPECULAR = 0.36;

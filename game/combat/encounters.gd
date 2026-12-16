@@ -3,13 +3,14 @@ extends Node3D
 ## owns neither input nor physics time, and never writes health or XP.
 
 const Fear := preload("res://combat/fear.gd")
+const Flight := preload("res://combat/flight.gd")
 const Signs := preload("res://combat/signs.gd")
 const WORLD := 1
 const PLAYER := 2
 const CHEST := Vector3.UP * 0.84
 
 class Shot:
-	var node: Node3D
+	var node: Flight
 	var velocity: Vector3
 	var friendly := false
 	var ground := false
@@ -87,7 +88,7 @@ func resolve(fear: Fear, kept: bool) -> void:
 	if kept:
 		fear.keep()
 	else:
-		fear.dismiss()
+		fear.dismiss(true)
 	# Persist both the key and the outcome in the reward's single save.
 	s.reward(kept)
 
@@ -206,6 +207,12 @@ func contact(fear: Fear) -> void:
 		s.hurt(fear.feet)
 
 
+func _launch(shot: Shot, at: Vector3, kind: int) -> void:
+	shot.node = Flight.new(kind)
+	add_child(shot.node)
+	shot.node.launch(at, shot.velocity)
+
+
 func fire(at: Vector3, direction: Vector3, friendly: bool) -> void:
 	var shot := Shot.new()
 	shot.friendly = friendly
@@ -228,7 +235,7 @@ func fire(at: Vector3, direction: Vector3, friendly: bool) -> void:
 	if direction.is_zero_approx():
 		direction = s.p.facing
 	shot.velocity = direction.normalized() * (16.8 if friendly else 8.3)
-	shot.node = fx.shard(at, friendly)
+	_launch(shot, at, Flight.LANCET if friendly else Flight.THORN)
 	_shots.append(shot)
 
 
@@ -238,16 +245,15 @@ func roots(at: Vector3, heading: Vector3, quick: bool) -> void:
 		shot.ground = true
 		shot.life = 1.1
 		shot.velocity = heading * side * (8.5 if quick else 6.9)
-		shot.node = fx.roots(at)
+		_launch(shot, at, Flight.BRIAR)
 		_shots.append(shot)
 
 
-func _root_step(shot: Shot, dest: Vector3) -> bool:
+func _root_step(shot: Shot, dest: Vector3, dt: float) -> bool:
 	var floor_hit := floor_at(dest)
 	if floor_hit.is_empty() or not clear(shot.node.global_position + Vector3.UP * 0.2, dest + Vector3.UP * 0.2):
 		return false
-	shot.node.global_position = floor_hit.position
-	shot.node.scale.y = 1.0 + 0.23 * sin(shot.life * 35.0)
+	shot.node.advance(floor_hit.position, shot.velocity, dt)
 	var delta: Vector3 = s.p.global_position - shot.node.global_position
 	var side := shot.velocity.normalized().cross(Vector3.UP)
 	if absf(delta.y) < 0.45 and absf(side.dot(delta)) < 1.06 and absf(shot.velocity.normalized().dot(delta)) < 0.4:
@@ -287,16 +293,15 @@ func _shot_step(shot: Shot, dt: float) -> bool:
 		var wish := (shot.target.center() - at).normalized()
 		shot.velocity = shot.velocity.normalized().lerp(wish, minf(dt * 8.0, 0.45)).normalized() * 16.8
 	var dest := at + shot.velocity * dt
-	shot.node.quaternion = Quaternion(Vector3.BACK, shot.velocity.normalized())
 	if shot.ground:
-		return _root_step(shot, dest)
+		return _root_step(shot, dest, dt)
 	var hit := _ray(at, dest, WORLD if shot.friendly else WORLD | PLAYER)
 	if not hit.is_empty():
 		dest = hit.position
 	if shot.friendly and _strike_along(at, dest):
 		return false
 	if hit.is_empty():
-		shot.node.global_position = dest
+		shot.node.advance(dest, shot.velocity, dt)
 		return true
 	if hit.collider == s.p:
 		if _guard(at):
@@ -305,7 +310,7 @@ func _shot_step(shot: Shot, dt: float) -> bool:
 				shot.velocity = s.p.reflect(shot.velocity)
 				shot.life = 1.55
 				shot.node.queue_free()
-				shot.node = fx.shard(at, true)
+				_launch(shot, at, Flight.PARRY)
 				return true
 		else:
 			s.hurt(at)

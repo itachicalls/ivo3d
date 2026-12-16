@@ -187,9 +187,25 @@ func hurt(from:Vector3) -> void:
 	sound("hurt",p.position)
 	var away:Vector3 = p.position - from
 	away.y = 0
-	p.velocity += away.normalized() * 5.5
+	var direction := away.normalized()
+	p.velocity += direction * 5.5
+	# A centred hazard has no knockback, but still needs a readable pose.
+	if direction.is_zero_approx():
+		direction = -p.facing
+	var still:bool = g.book.options.reduced_motion
+	p.model.flinch(direction,still)
+	if not still:
+		foes.fx.burst(p.global_position + Vector3.UP * 0.93,foes.fx.ROSE,0.66,direction)
 	if g.hp <= 0:
 		revise()
+		set_physics_process(true)
+
+func _physics_process(dt:float) -> void:
+	# Fatal damage suspends tick immediately. Keep only the pose and marks
+	# alive under the revision fade, without advancing input or encounters.
+	if g.mode == "revision":
+		p.model.pose(dt,0.0,p.velocity.y,p.is_on_floor(),false,false,0.0,p.soot)
+		foes.fx.tick(dt)
 
 func busy() -> bool:
 	return g.mode != "play"
@@ -202,6 +218,7 @@ func revise() -> void:
 		g.revise()
 
 func reset() -> void:
+	set_physics_process(false)
 	var backward:bool = g.profile.backward
 	var at := far_end if backward else start
 	var index:int = g.profile.anchor

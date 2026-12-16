@@ -1,5 +1,6 @@
 extends Node
 
+const Flight := preload("res://combat/flight.gd")
 const SEED_Z := [-6.5,-22.5,-38.5]
 const PEAR := Vector3(0,0,-24)
 const HEART := Vector3(0,0,-20.9)
@@ -10,12 +11,12 @@ var mirrors := []
 var shell:Node3D
 var pulse:OmniLight3D
 var core:Node3D
-var wave:Node3D
+var wave:Flight
 var count := 0
 var cycle := 2.5
 var danger := 0.0
 var heading := Vector3.ZERO
-var splinter:Node3D
+var splinter:Flight
 var shadow:OmniLight3D
 var fall := 0.0
 var brood := false
@@ -118,9 +119,11 @@ func _chapel() -> void:
 			_reflect(i,false)
 		else:
 			w.beam(glass,"Hold the lantern on the glass",1.58,_reflect.bind(i),3.05)
-	wave = w.prop("root",PEAR,0.65)
+	wave = Flight.new(Flight.BRIAR)
+	w.add_child(wave)
 	wave.hide()
-	splinter = w.prop("shard",PEAR,1.45)
+	splinter = Flight.new(Flight.THORN,1.42)
+	w.add_child(splinter)
 	splinter.hide()
 	shadow = w.light(PEAR,"ff6956",0,2.5)
 	if count == 3:
@@ -175,16 +178,17 @@ func _roots(dt:float) -> void:
 		heading = w.p.position - PEAR
 		heading.y = 0
 		heading = heading.normalized()
-		wave.rotation.y = atan2(heading.x,heading.z)
+		wave.launch(PEAR,heading)
 		wave.show()
 		w.sound("pear_groan",PEAR)
 	if danger > 0:
 		var old := danger
 		danger -= dt
 		var sweep := clampf(1.0-danger,0,1)
-		wave.position = PEAR + heading*(2.3+sweep*10)
-		wave.position.y = 0.04+sin(sweep*PI)*0.24
-		wave.scale.x = 1.0+0.2*sin(danger*16.0)
+		var front := PEAR + heading*(2.3+sweep*10)
+		front.y = 0.04+sin(sweep*PI)*0.24
+		wave.advance(front,heading,dt)
+		wave.scale.x = 2.28+0.12*sin(danger*16.0)
 		if old > 1 and danger <= 1:
 			w.sound("pear_root",PEAR)
 		if danger > 1:
@@ -196,15 +200,17 @@ func _roots(dt:float) -> void:
 	if count >= 1 and cycle < 1.6 and cycle+dt >= 1.6:
 		fall = 1.25
 		shadow.position = w.p.position + Vector3.UP*0.65
+		splinter.launch(shadow.position + Vector3.UP*6.0, Vector3.DOWN)
 		splinter.show()
 		w.sound("glass_fall",shadow.position)
 	if fall > 0:
 		fall -= dt
-		splinter.position = shadow.position + Vector3.UP*minf(6.0,fall*15)
+		splinter.advance(shadow.position + Vector3.UP*clampf(fall*15,0.0,6.0), Vector3.DOWN,dt)
 		shadow.light_energy = 3.0+sin(fall*15)
 		if fall <= 0:
 			shadow.light_energy = 0
 			splinter.hide()
+			w.foes.fx.burst(shadow.position-Vector3.UP*0.54,w.foes.fx.ROSE,1.12)
 			if w.near(shadow.position,1.35):
 				w.hurt(shadow.position)
 	if count == 2 and not brood:

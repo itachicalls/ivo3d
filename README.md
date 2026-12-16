@@ -4,9 +4,9 @@ Standalone third-person Windows playtest. This directory is a separate Git repos
 
 ## Play
 
-Run `build\Ivo-3D-Cinematic\IVO.exe` or extract `build\Ivo-3D-Cinematic.zip` before launching. Keep all files together. See `PLAY.txt` for controls. Begin at the Conservatory, listen to Maren, follow the moths and use E at the east arch. Return to the hearth after each country; the mural and the Loom-Moth change with the story.
+Run `build\Ivo-3D-Cinematic-1.1\IVO.exe` or extract `build\Ivo-3D-Cinematic-1.1.zip` before launching. Keep all files together. See `PLAY.txt` for controls. Begin at the Conservatory, listen to Maren, follow the moths and use E at the east arch. Return to the hearth after each country; the mural and the Loom-Moth change with the story.
 
-Cutscenes play in real time. E advances, Tab skips and Esc pauses. Conversations wait for input. The previous `Ivo-3D-Windows` build is separate but uses the same 3D save. Back up that save before choosing Begin again if you want to keep an earlier run. The opening preview in `review/IVO-Opening.mp4` is a local recording, not a runtime asset.
+Cutscenes play in real time. E advances, Tab skips and Esc pauses. Conversations wait for input. All 3D editions share one save. Exit the earlier build before using Continue in 1.1. Back up that save before choosing Begin again if you want to keep an earlier run. The previews in `review/` are local recordings, not runtime assets.
 
 Windows saves: `%APPDATA%\IVO-3D\orchard-v1.json` plus previous `.bak` and `options.cfg`. Continue resumes at a fruit or a room entrance. Begin again keeps ending history, not the previous route. No 2D save conversion. Use `-- --qa` when running tests; each test gets process-local scratch saves.
 
@@ -18,8 +18,8 @@ Open `game/project.godot` in Godot 4.7 stable (Forward+). The repository include
 Godot_v4.7-stable_win64_console.exe --headless --path game --import
 Godot_v4.7-stable_win64_console.exe --path game
 .\tools\package.ps1
-python -m zipfile -c build/Ivo-3D-Cinematic.zip build/Ivo-3D-Cinematic
-python -m zipfile -t build/Ivo-3D-Cinematic.zip
+python -m zipfile -c build/Ivo-3D-Cinematic-1.1.zip build/Ivo-3D-Cinematic-1.1
+python -m zipfile -t build/Ivo-3D-Cinematic-1.1.zip
 ```
 
 Windows export requires 4.7 stable Windows x86_64 release templates. Close any running build before replacing or archiving it. The included preset exports all runtime resources (including chapters loaded by name) and excludes `qa/*` and the old story panels. The Windows EXE is unsigned. Build on a local machine; no hosted service is required. `licenses/` and `game/assets/audio/credits.json` travel with the build.
@@ -32,19 +32,20 @@ Run from the repository root in PowerShell. Expect explicit PASS markers, not ju
 
 ```powershell
 $godot = 'Godot_v4.7-stable_win64_console.exe'
-foreach ($case in 'campaign','shared','tended','story','menu','crossing','grove','flood','ascent') {
+foreach ($case in 'campaign','shared','tended','story','menu','crossing','grove','flood','ascent','combat') {
     $suite = if ($case -in 'shared','tended') { 'mercy' } else { $case }
     & $godot --headless --path game --fixed-fps 60 --quit-after 65000 --script "res://qa/$suite.gd" -- --qa "--$case"
     if ($LASTEXITCODE -ne 0) { throw "$case failed" }
 }
 & $godot --path game --fixed-fps 60 --disable-vsync --resolution 1280x720 --quit-after 1850 -- --qa --tour
 & $godot --headless --path game --script res://qa/rigs.gd -- --qa
+& $godot --path game --fixed-fps 60 --quit-after 1500 --script res://qa/combat.gd -- --qa
 & $godot --path game --fixed-fps 30 --disable-vsync --quit-after 10000 --script res://qa/cinema.gd -- --qa --cinema
 & $godot --path game --fixed-fps 30 --write-movie "$PWD/review/Opening.avi" --script res://qa/prologue.gd -- --qa
 foreach ($test in 'atelier_check','landscape_check','scenery_smoke') {
     & $godot --headless --path game --quit-after 120 --script "../tools/$test.gd"
 }
-& $godot --headless --main-pack "$PWD/build/Ivo-3D-Cinematic/IVO.pck" --fixed-fps 60 --quit-after 1800 --script "$PWD/tools/pack_check.gd" -- --qa
+& $godot --headless --main-pack "$PWD/build/Ivo-3D-Cinematic-1.1/IVO.pck" --fixed-fps 60 --quit-after 1800 --script "$PWD/tools/pack_check.gd" -- --qa
 python -B tools/pack_routes.py
 ```
 

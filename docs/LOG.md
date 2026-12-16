@@ -1,5 +1,16 @@
 # Production record · Windows cinematic edition
 
+## Cinematic 1.1 · combat feedback
+
+2026-12-16 · Separate export `build/Ivo-3D-Cinematic-1.1/`. Prior build and source revision `fa6da22` preserved. No save migration; exit the running version before continuing in the new one.
+
+* Calmed allies carry an articulated lamp-moth in a gilded oval. The wings open, settle and respond when the ally engages. Reduced motion holds the emblem steady. The first close-up was too large for a Wickling; the final silhouette scales down on smaller allies.
+* Damage is directional. The keeper braces with delayed lantern and cloak movement. Creature poses layer impacts over existing actions; a final blow retires the gameplay target immediately, then the remaining porcelain dissolves. Salt and Nursery duets keep their own endings. No extra control locks or camera shake.
+* Gold, garnet and mint distinguish thrown, incoming and returned glass. Flight histories trace actual movement. Ground attacks use curved briars; the Pear's falling glass resets its trail per drop. Choir gusts use a separate wind stroke. Shared geometry replaces the per-fragment burst nodes.
+* Tested on the Windows pack: `PACK_ROUTES_OK 10`, including all three Begin-to-credits routes with zero deaths, 1,018 story checks, 107 save reads and `COMBAT_OK 27`. The latter also passed on Vulkan with rendered close-ups. `PACK_OK` loaded 15 rooms and 15 sets. Standalone startup and shutdown passed. The separate `review/IVO-Combat-1.1.mp4` is a staged slow-motion detail reel, not a campaign recording.
+
+## Cinematic 1.0
+
 2026-12-16 · Local, unsigned Windows x64 build. Prior 3D checkpoint `4c9014c`, original `61f481e`, original archive and previous Windows package kept separate. Verified 970 original files against the independent archive. Both Windows editions read the same 3D profile; QA uses process-specific files.
 
 ## Implemented — cinematic pass

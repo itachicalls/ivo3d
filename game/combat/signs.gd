@@ -6,11 +6,18 @@ const GLASS := Color("98ede9")
 const GOLD := Color("ffd08a")
 const ROSE := Color("ff8376")
 const PEARL := Color("fff3db")
+const Brush = preload("res://scenery/brush.gd")
+const X := Vector3.RIGHT
+const Y := Vector3.UP
+const Z := Vector3.BACK
+static var _scatter: ArrayMesh
+static var _thread: ArrayMesh
 
 var _inks := {}
 var _ring := TorusMesh.new()
 var _chip := PrismMesh.new()
-var _fading: Array[Dictionary] = []
+var _fading: Dictionary[MeshInstance3D,float] = {}
+var _retiring: Dictionary[Node3D,float] = {}
 var _cut: Node3D
 var _cut_age := 0.0
 var _cut_length := 0.0
@@ -115,50 +122,72 @@ func warning(root: Node3D, at: Vector3, direction: Vector3, charge: float, radiu
 		tooth.position.y = 0.04 + 0.13 * (1.0 - charge)
 
 
-func crown(at: Vector3) -> Node3D:
-	var root := _group(at)
-	for i in 3:
-		var mote := _mark(root, _chip, GOLD)
-		mote.position = Vector3.BACK.rotated(Vector3.UP, TAU * i / 3.0) * 0.28
-		mote.scale = Vector3(0.068, 0.17, 0.065)
-		mote.rotation.z = 0.34
-	return root
+func gust(at: Vector3) -> Node3D:
+	# Choir wind carries, but does not hurt. Keep it distinct from a shot.
+	if not _thread:
+		var brush := Brush.new()
+		brush.tube([-Z*0.98, -Z*0.62+Y*0.22, -Z*0.22+Y*0.19, Z*0.05, Z*0.32-Y*0.03],
+			[0.001,0.043,0.065,0.037,0.002], PEARL)
+		_thread = brush.bake()
+	var thread := _mark(self,_thread,GLASS)
+	thread.global_position = at
+	return thread
 
 
-func shard(at: Vector3, friendly: bool) -> Node3D:
-	var root := _group(at)
-	for i in 4:
-		var fleck := _mark(root, _chip, PEARL if i == 0 else (GOLD if friendly else ROSE))
-		var width := (0.155 if friendly else 0.23) * (1.0 - i * 0.22)
-		fleck.scale = Vector3(width, width, 0.38 - 0.07 * i)
-		fleck.rotation.z = i * 1.2
-		fleck.position.z = -0.21 * i
-	return root
+func retire(portrait:Node3D) -> void:
+	_retiring[portrait] = 0.46
 
 
-func roots(at: Vector3) -> Node3D:
-	var root := _group(at)
-	for i in range(-3, 4):
-		var thorn := _mark(root, _chip, ROSE if i % 2 else PEARL)
-		thorn.position = Vector3(i * 0.23, 0.18, -0.025 * i * i)
-		thorn.scale = Vector3(0.13, 0.52 - 0.03 * absf(i), 0.12)
-		thorn.rotation = Vector3(0.4, 0.0, -0.13 * i)
-	return root
+static func _inlay() -> ArrayMesh:
+	var brush := Brush.new()
+	for i in 17:
+		var hue := Color.WHITE if i%3 == 0 else Color.BLACK
+		var width := 0.038 if i%2 == 0 else 0.026
+		brush.tube([-X*0.145,-X*0.032+Y*0.013,X*0.042,X*0.137],
+			[0.001,width,0.68*width,0.001],hue,4,float(i))
+		brush.panel(X*0.018,0.55*X+Z*0.017,X,0.55*X-Z*0.017,hue,i,1.0)
+	for i in 5:
+		var path := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for j in 15:
+			var t := j/14.0
+			var angle := (i + t*0.86)*TAU/5.0
+			path.append(Vector3(cos(angle),0.064*sin(angle*3.0),sin(angle)))
+			radii.append(0.001+0.016*sin(PI*t))
+		var start := brush.finish.size()
+		brush.tube(path,radii,Color.BLACK,5)
+		for j in range(start,brush.finish.size()):
+			brush.finish[j].y = 2.0
+	var mesh := brush.bake()
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://combat/scatter.gdshader")
+	mesh.surface_set_material(0,ink)
+	return mesh
 
 
 func burst(at: Vector3, color: Color, size: float = 1.0, ward: Vector3 = Vector3.ZERO) -> void:
-	var root := _group(at)
-	if not ward.is_zero_approx():
-		root.quaternion = Quaternion(Vector3.UP, ward.normalized())
-	_mark(root, _ring, color)
-	for i in 8:
-		var chip := _mark(root, _chip, color if i % 3 else PEARL)
-		chip.rotation = Vector3(i * 0.7, i * 2.4, i * 1.7)
-		chip.scale = Vector3(0.055, 0.22, 0.043)
-	_fading.append({"node": root, "age": 0.0, "size": size})
+	if not _scatter:
+		_scatter = _inlay()
+	var mark := MeshInstance3D.new()
+	mark.mesh = _scatter
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.custom_aabb = AABB(Vector3.ONE*-1.4,Vector3.ONE*2.8)
+	mark.set_instance_shader_parameter(&"tint",color)
+	mark.set_instance_shader_parameter(&"progress",0.0)
+	add_child(mark)
+	mark.global_position = at
+	var normal := Y if ward.is_zero_approx() else ward.normalized()
+	mark.quaternion = Quaternion(Y,normal)
+	mark.scale = Vector3.ONE*size
+	_fading[mark] = 0.0
 
 
 func tick(dt: float) -> void:
+	for node in _retiring.keys():
+		_retiring[node] -= dt
+		if _retiring[node] <= 0.0:
+			_retiring.erase(node)
+			node.queue_free()
 	if _cut and _cut.visible:
 		_cut_age += dt
 		var fraction := minf(1.0, _cut_age / _cut_length)
@@ -168,21 +197,11 @@ func tick(dt: float) -> void:
 		for ribbon: Node3D in _cut.get_children():
 			ribbon.rotation.y = _side * (fraction - 0.55) * 1.42
 			ribbon.scale.x = maxf(0.01, sin(fraction * PI))
-	for index in range(_fading.size() - 1, -1, -1):
-		var effect := _fading[index]
-		var root: Node3D = effect.node
-		effect.age += dt
-		var u: float = effect.age / 0.42
+	for effect in _fading.keys():
+		var u: float = _fading[effect] + dt / 0.47
 		if u >= 1.0:
-			root.queue_free()
-			_fading.remove_at(index)
-			continue
-		var span: float = effect.size * (0.1 + u * (2.0 - u))
-		root.get_child(0).scale = Vector3(span, 1.3 * (1.0 - u), span)
-		root.get_child(0).visible = u < 0.65
-		for i in 8:
-			var chip := root.get_child(i + 1) as Node3D
-			chip.position = Vector3.BACK.rotated(Vector3.UP, i * 2.4) * span * (0.7 + i * 0.06)
-			chip.position.y = u * (1.8 + 0.14 * i - 2.9 * u) * effect.size
-			chip.rotate_y(dt * 9.0)
-			chip.scale = Vector3(0.055, 0.22, 0.043) * (1.0 - u) * effect.size
+			effect.queue_free()
+			_fading.erase(effect)
+		else:
+			_fading[effect] = u
+			effect.set_instance_shader_parameter(&"progress",u)

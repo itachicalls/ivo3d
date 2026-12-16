@@ -20,6 +20,28 @@ const LOAD_TIME := {
 	"auditor": 0.67, "salt_mannequin": 0.43, "borrower": 0.39, "chorister": 0.94,
 }
 
+# Contact has its own clock. A glancing blow during a windup, another hit
+# on an open shell and a killing blow need not change the actor's mood.
+class Impact:
+	var away: Vector3
+	var strength: float
+	var final: bool
+	var age := 0.0
+	var start_kick: Vector4
+	var start_whip: Vector4
+	var start_drag: Vector4
+
+	# Each successive link takes longer to reverse and settle. A second
+	# hit takes over from the actual deflection, never a summed impulse.
+	func pulse(start: Vector4, drive: Vector4, delay: float, rise: float) -> Vector4:
+		var t := age - delay
+		var recoil := 1.0 - 1.24 * smoothstep(rise, rise + 0.13, t)
+		recoil += 0.24 * smoothstep(rise + 0.13, rise + 0.30, t)
+		if final:
+			recoil = 1.0 - 0.28 * smoothstep(rise, rise + 0.22, t)
+		return start.lerp(drive * recoil, smoothstep(0.0, rise, t))
+
+
 class Rig:
 	var handle: Node3D
 	var pose: Node3D
@@ -48,7 +70,11 @@ class Rig:
 	var draw := 0.0
 	var strike := 0.0
 	var hurt := 0.0
-	var recoil := 0.0
+	var hit: Impact
+	# xyz = local displacement direction, w = undirected flinch.
+	var kick := Vector4.ZERO
+	var whip := Vector4.ZERO
+	var drag := Vector4.ZERO
 	var recovery := 0.0
 	var action := "idle"
 	var amount := 0.0
@@ -150,6 +176,47 @@ func actor(kind: String, at: Vector3, height: float) -> Node3D:
 	return rig.handle
 
 
+## Visual only. The encounter retains ownership of the handle, even on death.
+func impact(actor_node: Node3D, away: Vector3, power: int, final: bool = false) -> void:
+	if not is_instance_valid(actor_node):
+		return
+	var r := _company.get(actor_node.get_instance_id()) as Rig
+	if r == null or (r.hit and r.hit.final):
+		return
+	var hit := Impact.new()
+	hit.away = (-actor_node.global_basis.z if away.is_zero_approx() else away).normalized()
+	hit.strength = (1.0 if power <= 1 else 1.32) + (0.13 if final else 0.0)
+	hit.final = final
+	hit.start_kick = r.kick
+	hit.start_whip = r.whip
+	hit.start_drag = r.drag
+	r.hit = hit
+	var local := actor_node.global_basis.orthonormalized().transposed() * hit.away
+	r.dye.set_shader_parameter("contact", Vector3.UP * 0.54 - local * 0.24)
+	_impact_pose(r, 0.0)
+
+
+func _impact_pose(r: Rig, dt: float) -> void:
+	var hit := r.hit
+	hit.age += dt
+	if hit.final and hit.age >= 0.44:
+		r.pose.hide()
+		r.hit = null
+		return
+	# Keep the kick in world space even when the actor is turning to aim.
+	# The crack origin, in contrast, stays on the struck side of the skin.
+	var local := r.handle.global_basis.orthonormalized().transposed() * hit.away
+	var drive := Vector4(local.x, local.y, local.z, 1.0) * hit.strength
+	r.kick = hit.pulse(hit.start_kick, drive, 0.0, 0.052)
+	r.whip = hit.pulse(hit.start_whip, drive, 0.024, 0.071)
+	r.drag = hit.pulse(hit.start_drag, drive, 0.057, 0.093)
+	var light := hit.strength * (1.0 - smoothstep(0.052, 0.31, hit.age))
+	var split := smoothstep(0.103, 0.44, hit.age) if hit.final else 0.0
+	r.dye.set_shader_parameter("fracture", Vector3(light, hit.age, split))
+	if hit.age >= 0.45:
+		r.hit = null
+
+
 func mood(actor_node: Node3D, state: String) -> void:
 	if not is_instance_valid(actor_node):
 		return
@@ -197,12 +264,16 @@ func joint(actor_node: Node3D, key: String) -> Vector3:
 
 
 func tick(dt: float) -> void:
+	dt = maxf(0.0, dt)
 	for id in _company.keys():
 		var rig := _company[id]
 		if not is_instance_valid(rig.handle) or rig.handle.is_queued_for_deletion():
 			_company.erase(id)
-		elif rig.handle.visible and rig.kind not in STILL:
-			_animate(rig, maxf(0.0, dt))
+			continue
+		if rig.hit:
+			_impact_pose(rig, dt)
+		if rig.handle.visible and rig.pose.visible and rig.kind not in STILL:
+			_animate(rig, dt)
 		else:
 			rig.sampled = false
 
@@ -220,7 +291,6 @@ func _animate(r: Rig, dt: float) -> void:
 	else:
 		r.strike *= exp(-11.0 * dt)
 	r.hurt = lerpf(r.hurt, 0.65 if r.state == "hurt" else 0.0, 1.0 - exp(-7.0 * dt))
-	r.recoil = r.hurt * exp(-8.5 * r.age) * cos(21.0 * r.age) if r.state == "hurt" else 0.0
 	r.recovery *= exp(-3.6 * dt)
 	_travel(r, dt)
 	var effort := 1.0 + 0.36 * r.gait - 0.30 * r.calm + 0.28 * r.recovery
@@ -276,7 +346,7 @@ func _travel(r: Rig, dt: float) -> void:
 func _body(r: Rig) -> void:
 	var phase := r.cycle * TAU
 	var weight := r.gait * sin(phase)
-	var settle := r.hurt * 0.09 - r.recoil * 0.26 + r.recovery * 0.075
+	var settle := r.hurt * 0.09 + r.recovery * 0.075
 	var pitch := 0.009 * r.inhale + settle
 	var twist := 0.012 * sin(r.clock * 0.76) + 0.07 * weight
 	var roll := 0.014 * weight - 0.07 * r.turn - 0.082 * r.hurt
@@ -336,6 +406,19 @@ func _body(r: Rig) -> void:
 		"offer": twist -= 0.078 * r.amount
 		"release": pitch -= 0.053 * r.amount
 		"listen": roll += 0.024 * r.amount
+	if r.hit:
+		# Rock around the existing hip/keel pivot before solving the feet.
+		var k := r.kick
+		var flying := r.moth or r.kind == "mask_gull"
+		var lean := 0.14 if r.quad or r.insect else (0.33 if flying else 0.255)
+		pitch += lean * k.z
+		roll -= lean * k.x
+		twist += 0.17 * k.x + 0.095 * k.z - 0.12 * r.whip.x
+		shift += Vector3(k.x, k.y, k.z) * (0.105 if flying else 0.041)
+		if flying:
+			shift.y += 0.052 * k.w - 0.096 * r.drag.w
+		elif r.quad or r.insect:
+			shift.y += 0.029 * k.w - 0.051 * r.whip.w
 	var basis_pose := Basis.from_euler(Vector3(pitch, twist, roll))
 	r.pose.transform = Transform3D(basis_pose, fulcrum + shift - basis_pose * fulcrum)
 
@@ -352,7 +435,7 @@ func _look(r: Rig) -> void:
 	var glance := smoothstep(-0.43, 0.46, sin(t * 0.83 + 0.6 * sin(t * 1.23))) - 0.5
 	var yaw := (0.21 * glance + 0.039 * sin(t * 1.52)) * focus + 0.17 * r.turn
 	var tilt := 0.036 * sin(t * 1.13) * focus - 0.119 * r.hurt
-	var nod := -0.021 * r.inhale + 0.11 * r.calm + 0.146 * r.hurt - 0.34 * r.recoil + 0.08 * r.recovery
+	var nod := -0.021 * r.inhale + 0.11 * r.calm + 0.146 * r.hurt + 0.08 * r.recovery
 	var neck := 0.0
 	match r.kind:
 		"wickling": nod += -0.19 * r.draw + 0.068 * r.strike
@@ -384,7 +467,17 @@ func _look(r: Rig) -> void:
 		"offer": nod += 0.091 * r.amount
 		"release": nod -= 0.162 * r.amount
 		"reach": nod -= 0.056 * r.amount
-	r.rotate_part("neck", Vector3(neck, yaw * 0.42, tilt * 0.28))
+	var throat := Vector3(neck, yaw * 0.42, tilt * 0.28)
+	if r.hit:
+		# The face hangs back for the first frame, then outruns the chest.
+		var snap := r.whip * 0.43 - r.kick * 0.19
+		if r.bird:
+			throat += Vector3(snap.z, 0.43 * snap.x, -snap.x) * 0.74
+			snap = r.drag * 0.39 - r.whip * 0.21
+		nod += snap.z - 0.09 * snap.y
+		yaw += snap.x * 0.84
+		tilt -= snap.x * 0.78 + snap.z * 0.22
+	r.rotate_part("neck", throat)
 	r.rotate_part("crown", Vector3(nod, yaw, tilt))
 
 
@@ -413,6 +506,12 @@ func _quadruped(r: Rig) -> void:
 		var lift := foot.y * r.gait * (0.082 + 0.062 * run)
 		travel = lerpf(travel, 0.245 if front else -0.22, spring)
 		lift = lerpf(lift, 0.117 if front else 0.142, spring)
+		# Catch the weight on the far pair; the near paws recoil in turn.
+		if r.hit:
+			var brace := r.whip if front else r.drag
+			var end := 1.0 if front else -1.0
+			travel += 0.078 * brace.z + 0.038 * end * brace.w
+			lift += maxf(0.0, 0.042 * (brace.w - end * brace.z))
 		_place_paw(r, limb, travel, lift, front)
 
 
@@ -470,10 +569,17 @@ func _insect(r: Rig) -> void:
 				# Fear owns the flip. The upturned feet scrabble, then tire.
 				var flail := sin(r.clock * 16.0 + index * 2.0 + s) * exp(-0.62 * r.age)
 				raise += r.hurt * (0.34 + 0.31 * flail)
+			if r.hit:
+				var wave := r.kick if index == 0 else (r.whip if index == 1 else r.drag)
+				raise += 0.17 * (wave.w - s * wave.x)
+				sweep += s * (0.18 * wave.z + 0.10 * (index - 1) * wave.w)
 			r.parts[key].basis = r.pose.basis.transposed() * Basis.from_euler(Vector3(0, sweep, s * raise))
 		if mantis:
-			r.rotate_part("claw_" + side, Vector3(-0.51 * r.draw + 0.54 * r.strike + 0.23 * r.hurt,
-				s * (0.34 * r.draw - 0.16 * r.strike), s * (0.03 * r.inhale - 0.14 * r.draw)))
+			var claw := Vector3(-0.51 * r.draw + 0.54 * r.strike + 0.23 * r.hurt,
+				s * (0.34 * r.draw - 0.16 * r.strike), s * (0.03 * r.inhale - 0.14 * r.draw))
+			claw.x += 0.32 * r.whip.z - s * 0.19 * r.kick.x
+			claw.y += s * (0.33 * r.kick.w - 0.21 * r.drag.w)
+			r.rotate_part("claw_" + side, claw)
 
 
 func _biped(r: Rig) -> void:
@@ -499,7 +605,12 @@ func _biped(r: Rig) -> void:
 			pitch -= 0.72 * r.draw
 		elif r.kind in ["maren", "verger", "quill_librarian", "registrar", "rehearsal", "ivo"]:
 			pitch *= 0.64
-		var leg_pose := Basis.from_euler(Vector3(pitch, 0.0, s * lift * (0.14 if r.bird else 0.064)))
+		var spread := s * lift * (0.14 if r.bird else 0.064)
+		if r.hit:
+			var brace := r.drag if airborne else r.kick
+			pitch += (0.31 if airborne else 0.105) * brace.z + s * 0.07 * brace.w
+			spread += s * 0.073 * brace.w - 0.11 * brace.x
+		var leg_pose := Basis.from_euler(Vector3(pitch, 0.0, spread))
 		r.parts[key].basis = r.pose.basis.transposed() * leg_pose
 		r.rotate_part("shin_" + side, Vector3(lift * (-0.42 if r.bird else 0.52), 0.0, 0.0))
 		if not airborne and not r.parts.has("shin_" + side):
@@ -581,7 +692,7 @@ func _arms(r: Rig) -> void:
 			shoulder += 0.19 * gather
 			elbow -= 0.58 * gather
 			out += 0.23 * gather
-		shoulder += 0.32 * r.recoil - 0.073 * r.recovery
+		shoulder -= 0.073 * r.recovery
 		out += 0.12 * r.hurt
 		elbow -= 0.19 * r.hurt
 		r.rotate_part("arm_" + side, Vector3(shoulder, 0.0, s * out))
@@ -601,6 +712,19 @@ func _arms(r: Rig) -> void:
 			_reach(r, side, s, smoothstep(0.045, 0.24, r.handle.rotation.x))
 		if r.amount > 0.0:
 			_direct(r, side, s)
+		if r.hit:
+			# Add after reaching/striking so even a fully extended arm can
+			# buckle. The near elbow folds as the far hand opens for balance.
+			var flare := r.kick.w + 0.52 * s * r.kick.x
+			var guard := r.whip.w - 0.48 * s * r.whip.x
+			var swing_back := 0.39 * r.kick.z - 0.28 * r.drag.z
+			r.parts["arm_" + side].basis = Basis.from_euler(Vector3(swing_back,
+				-0.15 * r.whip.x, s * 0.32 * flare)) * r.parts["arm_" + side].basis
+			if r.parts.has("fore_" + side):
+				r.parts["fore_" + side].rotate_object_local(Vector3.RIGHT, -0.42 * guard)
+			if r.parts.has("hand_" + side):
+				r.parts["hand_" + side].rotate_object_local(Vector3.RIGHT, 0.31 * r.drag.w)
+				r.parts["hand_" + side].rotate_object_local(Vector3.UP, -s * 0.27 * r.drag.w)
 
 
 func _reach(r: Rig, side: String, s: float, weight: float) -> void:
@@ -677,9 +801,13 @@ func _secondary(r: Rig, dt: float) -> void:
 			wag = 0.042
 			lift = 0.053 + 0.019 * r.inhale + 0.19 * r.draw
 		var curve := Vector3(lift, wag * sin(r.tail) - 0.35 * r.turn, 0.041 * sin(r.tail * 0.71))
-		r.rotate_part("trail", curve)
 		r.tip = r.tip.lerp(curve, 1.0 - exp(-5.8 * dt))
-		r.rotate_part("tail_tip", r.tip * 0.64 + (r.tip - curve) * 0.4)
+		var end := r.tip * 0.64 + (r.tip - curve) * 0.4
+		if r.hit:
+			curve += Vector3(0.23 * r.whip.w, 0.33 * r.whip.x, -0.19 * r.whip.x)
+			end += Vector3(0.39 * r.drag.w, -0.42 * r.drag.x, 0.25 * r.drag.z)
+		r.rotate_part("trail", curve)
+		r.rotate_part("tail_tip", end)
 	if not (r.parts.has("wing_l") or r.parts.has("wing_r")):
 		return
 	var frequency := 17.8
@@ -719,5 +847,19 @@ func _secondary(r: Rig, dt: float) -> void:
 				span += 0.16 * r.draw * sin(phase * 1.64)
 			fold = -0.096 * r.draw - 0.067 * r.strike
 			tip = 0.032 * lag + r.draw * (0.13 + 0.11 * lag) + 0.16 * r.strike
+		if r.hit:
+			# One wing spills air; the other catches the fall. The long
+			# primaries continue through the change of stroke at the wrist.
+			var catch := r.whip.w + s * 0.62 * r.whip.x
+			if r.moth or r.kind == "mask_gull":
+				fold += 0.38 * r.kick.z + 0.22 * catch
+				span += 0.41 * catch - 0.44 * r.drag.w
+			elif r.insect:
+				span -= 0.34 * catch
+				fold -= 0.26 * r.drag.z
+			else:
+				span += 0.49 * catch
+				fold += 0.21 * r.kick.z
+			tip += 0.43 * r.drag.w - 0.24 * r.whip.w
 		r.rotate_part("wing_" + side, Vector3(0.042 * lag, s * fold, s * span))
 		r.rotate_part("tip_" + side, Vector3(0.022 * lag, s * fold * 0.46, s * tip))

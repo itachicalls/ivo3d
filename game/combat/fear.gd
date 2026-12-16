@@ -3,6 +3,7 @@ extends RefCounted
 ## supporting bank even during the Wickling's spring and the beetle's roll.
 
 const Signs := preload("res://combat/signs.gd")
+const Halo := preload("res://combat/halo.gd")
 
 # Name, height, blows, seconds of steady light, notice radius, pace, voice.
 const CAST := {
@@ -45,7 +46,7 @@ var key: String
 var title: String
 var body: Node3D
 var sign: Node3D
-var halo: Node3D
+var halo: Halo
 var home: Vector3
 var feet: Vector3
 var heading := Vector3.BACK
@@ -107,10 +108,15 @@ func wild() -> bool:
 	return state != "gone" and state != "kept" and is_instance_valid(body) and body.is_visible_in_tree()
 
 
-func dismiss() -> void:
+func dismiss(shattering := false) -> void:
 	state = "gone"
 	for node in [body, sign, halo]:
 		if is_instance_valid(node):
+			if node == body and shattering:
+				# The target is already gone for gameplay. Only the portrait
+				# remains for the last few frames of its break-up.
+				arena.fx.retire(body)
+				continue
 			node.hide()
 			node.queue_free()
 
@@ -118,7 +124,8 @@ func dismiss() -> void:
 func keep() -> void:
 	kept_for = 36.0 + 18.0 * arena.rank("influence")
 	_change("kept", 0.4)
-	halo = arena.fx.crown(center())
+	halo = Halo.new()
+	arena.fx.add_child(halo)
 	_pose(0.0)
 
 
@@ -153,8 +160,7 @@ func _pose(dt: float) -> void:
 		s.cast.mood(body, mood)
 		_last_mood = mood
 	if is_instance_valid(halo):
-		halo.global_position = feet + Vector3.UP * (height + 0.19 + sin(phase * 3.0) * 0.065)
-		halo.rotation.y = phase * 2.8
+		halo.follow(dt,feet,height,phase,left > 0.78,s.g.book.options.reduced_motion)
 
 
 func stagger() -> void:
@@ -184,11 +190,12 @@ func hit(source: Vector3, power: int, over: bool = false) -> void:
 	if state == "open" and kind in ["mantis", "heron"]:
 		power *= 2
 	hp -= power
+	s.cast.impact(body, away, power, hp <= 0)
 	if hp <= 0:
 		arena.resolve(self, false)
 		return
 	s.sound("clang" if kind == "mantis" else "hit", feet)
-	arena.fx.burst(center(), Signs.PEARL, 0.44)
+	arena.fx.burst(center() - away.normalized()*0.14, Signs.PEARL, 0.5 if power==1 else 0.79, away)
 	if kind != "mantis" and state not in ["open", "turned"]:
 		_change("hurt", 0.35 if not flying else 0.48)
 		_step(away.normalized() * 0.19)

@@ -1,5 +1,5 @@
 IVO AND THE GLASS ORCHARD
-Cinematic edition | Windows x64 | Unsigned build
+Cinematic edition 1.1 | Windows x64 | Unsigned build
 
 Extract the whole folder, then double-click IVO.exe. Leave IVO.pck next to
 it. No installation, account or Godot editor is required.
@@ -17,6 +17,9 @@ Raise the cloak: Q or right mouse. Strike: F. Throw a shard: R.
 Once learned: Space again in the air for Moth Burst; Shift for Sentence.
 Esc opens the book: controls, settings, pressed pages and cloak threads.
 The Controls page also lists controller inputs.
+
+A gold moth marks a calmed ally. Ivo's shards fly gold, incoming glass
+is rose-red, and a successful glass parry sends back a mint-green shard.
 
 Fruit marks your return point. Continue restores the last room or fruit,
 not the precise spot where you left. Begin again replaces this edition's

@@ -78,7 +78,7 @@ func build(s, reflection: Callable, chime: Callable) -> void:
 	s.add_child(signs)
 	warning = signs.tell()
 	for i in 18:
-		var fleck := signs.shard(PERCH, true)
+		var fleck := signs.gust(PERCH)
 		fleck.scale = Vector3(0.16, 0.13, 1.7 + 0.6 * (i % 3))
 		fleck.hide()
 		wind.append(fleck)
