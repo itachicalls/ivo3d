@@ -12,6 +12,8 @@ const CHEST := Vector3.UP * 0.84
 class Shot:
 	var node: Flight
 	var velocity: Vector3
+	var origin: Vector3
+	var reflected := false
 	var friendly := false
 	var ground := false
 	var target: Fear
@@ -32,6 +34,9 @@ var _hit: Array[Fear] = []
 var _combo := 0
 var _chain := 0.0
 var _bounced := false
+var _riposte := 0.0
+var _counter := false
+signal returned_glass
 
 
 func setup(stage) -> void:
@@ -66,6 +71,8 @@ func quiet_all() -> void:
 		shot.node.queue_free()
 	_shots.clear()
 	_swing = 0.0
+	_riposte = 0.0
+	_counter = false
 	_hit.clear()
 	_priority = 0
 	_feedback_left = 0.0
@@ -142,12 +149,14 @@ func quarry(ally: Fear) -> Fear:
 func attack(kind: String) -> void:
 	match kind:
 		"strike":
+			_counter = _riposte > 0.0
+			_riposte = 0.0
 			_combo = (_combo + 1) % 3 if _chain > 0.0 else 0
 			_chain = 0.72 if _combo == 2 else 0.6
 			_swing = 0.18 if _combo == 2 else 0.13
 			_bounced = false
 			_hit.clear()
-			fx.sweep(_combo, chest(), s.p.facing)
+			fx.sweep(2 if _counter else _combo, chest(), s.p.facing)
 			_sweep()
 		"throw":
 			var lamp: Vector3 = s.p.lamp_position()
@@ -155,7 +164,7 @@ func attack(kind: String) -> void:
 
 
 func _sweep() -> void:
-	var reach := 2.56 if _combo == 2 else 2.15
+	var reach := 2.56 if _combo == 2 or _counter else 2.15
 	var grounded: bool = s.p.is_on_floor()
 	for fear in _fears:
 		if not fear.wild() or fear in _hit:
@@ -172,13 +181,15 @@ func _sweep() -> void:
 		if not clear(chest(), fear.center()):
 			continue
 		_hit.append(fear)
-		fear.hit(s.p.global_position, 2 if _combo == 2 else 1, above)
+		fear.hit(s.p.global_position, 2 if _combo == 2 or _counter else 1, above)
 		if above and not _bounced:
 			s.p.bounce()
 			_bounced = true
 
 
 func _guard(at: Vector3) -> bool:
+	if s.p.evading:
+		return true
 	if not s.p.guarding:
 		return false
 	var toward := at - chest()
@@ -188,11 +199,16 @@ func _guard(at: Vector3) -> bool:
 	var glass: bool = s.p.parrying
 	fx.burst(chest() + s.p.facing * 0.48, Signs.GLASS if glass else Signs.GOLD, 0.91, s.p.facing)
 	offer("Glass Parry" if glass else "Caught on the cloak", 7)
+	if s.p.perfect_guard:
+		_riposte = 0.9
+		offer("Perfect catch   ·   Strike to answer", 8)
 	s.sound("guard_block", chest())
 	return true
 
 
 func contact(fear: Fear) -> void:
+	if s.p.evading:
+		return
 	if _guard(fear.feet):
 		fear.stagger()
 		if s.p.parrying:
@@ -215,6 +231,7 @@ func _launch(shot: Shot, at: Vector3, kind: int) -> void:
 
 func fire(at: Vector3, direction: Vector3, friendly: bool) -> void:
 	var shot := Shot.new()
+	shot.origin = at
 	shot.friendly = friendly
 	shot.life = 0.95 if friendly else 1.55
 	if friendly:
@@ -300,6 +317,10 @@ func _shot_step(shot: Shot, dt: float) -> bool:
 		dest = hit.position
 	if shot.friendly and _strike_along(at, dest):
 		return false
+	if shot.reflected and returned_glass.has_connections() and \
+			Geometry3D.get_closest_point_to_segment(shot.origin,at,dest).distance_to(shot.origin)<0.36:
+		returned_glass.emit()
+		return false
 	if hit.is_empty():
 		shot.node.advance(dest, shot.velocity, dt)
 		return true
@@ -311,6 +332,7 @@ func _shot_step(shot: Shot, dt: float) -> bool:
 				shot.life = 1.55
 				shot.node.queue_free()
 				_launch(shot, at, Flight.PARRY)
+				shot.reflected = true
 				return true
 		else:
 			s.hurt(at)
@@ -326,6 +348,9 @@ func tick(dt: float) -> void:
 	fx.tick(dt)
 	interval = maxf(0.0, interval - dt)
 	_chain = maxf(0.0, _chain - dt)
+	_riposte = maxf(0.0, _riposte - dt)
+	if _riposte > 0.0:
+		offer("Perfect catch   ·   Strike to answer", 4)
 	if _swing > 0.0:
 		_sweep()
 		_swing = maxf(0.0, _swing - dt)

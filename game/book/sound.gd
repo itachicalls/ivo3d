@@ -12,6 +12,7 @@ const ROOMS := {
 	"choir": ["anabasis", "aviary"], "ink": ["stone", "hall"],
 	"ribs": ["katabasis", "tombs"], "salt": ["unraveling", "hall"],
 	"nursery": ["penumbra", "hall"], "canopy": ["anabasis", "orchard"],
+	"breath": ["katabasis", "orchard"], "counterglass": ["unraveling", "orchard"],
 	"credits": ["wildflowers", "orchard"],
 }
 const LEVEL_DB := {

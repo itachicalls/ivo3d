@@ -40,7 +40,7 @@ func _run() -> void:
 	root.add_child(company)
 	company.rotation.y = 0.73
 	for kind: String in Fear.CAST.keys() + SUPPORT:
-		_cast(company, kind, Fear.CAST[kind][1] if kind in Fear.CAST else 1.7)
+		_cast(company, Fear.rig(kind), Fear.CAST[kind][1] if kind in Fear.CAST else 1.7)
 		if not errors.first.is_empty():
 			return
 	company.free()

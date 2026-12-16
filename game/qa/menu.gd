@@ -204,7 +204,14 @@ func _pause() -> void:
 	await _pad(JOY_BUTTON_START)
 	_page("pause", "pause", "resume")
 	frozen = g.stage.time
-	for i in 4:
+	for i in 3:
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	_page("pause", "pause", "pockets")
+	await _pad(JOY_BUTTON_A)
+	_page("pause", "pockets", "back")
+	await _pad(JOY_BUTTON_B)
+	_page("pause", "pause", "pockets")
+	for i in 2:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	_page("pause", "pause", "controls")
 	await _pad(JOY_BUTTON_A)

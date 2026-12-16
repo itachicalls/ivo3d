@@ -1,6 +1,6 @@
 extends Node
-## The Blind Canopy. Nothing hunts here. The ring cuts across the last
-## weather; no ending depends on taking it, or on how the roots were climbed.
+## The Blind Canopy. The pressure at the eye is the country's own breath.
+## Neither mercy nor the ending choice depends on the way up.
 
 const Stitch = preload("res://chapters/home_stitch.gd")
 const Swing = preload("res://chapters/grove_swing.gd")
@@ -50,6 +50,8 @@ var pear: Node3D
 var offered := false
 var closing := false
 var pad := false
+var eye:Node3D
+var breath := preload("res://chapters/held_breath.gd").new()
 
 
 func _input(event: InputEvent) -> void:
@@ -147,10 +149,19 @@ func _summit() -> void:
 	w.bank(Vector3(0, HIGH, -109.3), Vector2(18, 14))
 	var painting = Stitch.new()
 	painting.closed_eye()
-	var eye = painting.hang(self, "Eye", EYE)
+	eye = painting.hang(self, "Eye", EYE)
 	w.light(EYE + Vector3(0, 1.85, 0.87), "f0e2b0", 2.1, 7.5)
-	w.ask(eye, "Listen to the eye  ·  End the story", _listen, 3.35)
+	add_child(breath)
+	breath.place(w,EYE,eye,_choose)
+	offer_eye()
 	w.door(Vector3(6.7, HIGH, -109), "conservatory", "Return to the Conservatory")
+
+func offer_eye() -> void:
+	w.forget(eye)
+	w.ask(eye, "Listen to the eye  ·  The Held Breath", _listen, 3.35)
+
+func retry() -> void:
+	breath.stop()
 
 
 # The alternative walk uses the very same roots, page, watcher and eye.
@@ -255,7 +266,7 @@ func _turn() -> void:
 func _listen() -> void:
 	if closing:
 		return
-	w.say(["The eye is shut. It is listening."], EYE + Vector3.UP, _choose)
+	w.say(["The eye is shut. It is listening."], EYE + Vector3.UP, breath.begin)
 
 
 func _choose() -> void:
@@ -291,7 +302,7 @@ func tick(dt: float) -> void:
 	if closing or w.busy():
 		return
 	var feet: Vector3 = w.p.position
-	var angle := 0.052 * sin(float(w.time) * TAU / 4.6)
+	var angle := (0.20 if w.f.get("double_swing",false) and not w.g.book.options.reduced_motion else 0.052) * sin(float(w.time) * TAU / 4.6)
 	seat.rotation.x = angle
 	seat.position = SWING + Vector3.UP * 5.62 - seat.basis.y * 5.2
 	if offered and not w.near(TURN, 3.15):
@@ -308,6 +319,9 @@ func tick(dt: float) -> void:
 	var height := clampf((-feet.z - 5.0) / STRIDE, 0.0, 18.0) * STEP
 	if feet.y < height - 5.8 and w.p.velocity.y < 0:
 		w.revise()
+		return
+	if breath.active:
+		breath.tick(dt)
 		return
 	if feet.z > -7.0 and w.p.is_on_floor():
 		if w.f.get("cinder_following", false) and not w.f.get("cinder_said_canopy", false):

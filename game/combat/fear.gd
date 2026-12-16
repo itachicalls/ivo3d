@@ -15,6 +15,7 @@ const CAST := {
 	"heron": ["Weir Heron", 2.55, 3, 2.2, 8.0, 1.2, "heron_voice"],
 	"ink_blot": ["Ink Blot", 0.85, 2, 0.72, 6.5, 1.8, "wick_voice"],
 	"ink_moth": ["Ink Moth", 1.05, 2, 0.87, 7.0, 3.9, "flutter"],
+	"erratum": ["Erratum", 1.68, 5, 1.05, 8.2, 3.9, "page"],
 	"margin_hound": ["Margin Hound", 1.32, 2, 1.42, 8.0, 3.2, "beetle_voice"],
 	"auditor": ["Auditor", 3.15, 4, 1.18, 5.4, 1.48, "page"],
 	"salt_mannequin": ["Salt Mannequin", 2.12, 3, 0.84, 4.0, 0.0, "coat"],
@@ -37,6 +38,7 @@ const MOVES := {
 	"stamp": ["Stamp", 0.78, 0.22, 0.0, 1.94, 1.4],
 	"clap": ["Clap", 0.5, 0.18, 0.0, 1.55, 0.98],
 	"take": ["Hide the flame", 0.48, 0.36, 4.6, 0.88, 1.4],
+	"cross_out": ["Crossed lines", 0.91, 0.0, 0.0, 0.0, 2.42],
 }
 
 var arena
@@ -77,6 +79,9 @@ var _anchor := Vector3.ZERO
 var _first := true
 
 
+static func rig(species:String) -> String:
+	return "ink_moth" if species=="erratum" else species
+
 func _init(host, species: String, at: Vector3, id: String) -> void:
 	arena = host
 	s = host.s
@@ -90,12 +95,15 @@ func _init(host, species: String, at: Vector3, id: String) -> void:
 	sight = traits[4]
 	speed = traits[5]
 	voice = traits[6]
-	flying = kind in ["mask_gull", "husk_moth", "ink_moth"]
+	flying = kind in ["mask_gull", "husk_moth", "ink_moth","erratum"]
 	home = at
 	feet = at
 	phase = at.x * 0.7 + at.z
 	cool = 0.45 + 0.25 * absf(sin(phase))
-	body = s.actor(kind, at, height)
+	body = s.actor(rig(kind), at, height)
+	if kind=="erratum":
+		var seal = s.prop("wax_seal",at+Vector3.UP*0.74,0.52)
+		seal.reparent(body)
 	sign = arena.fx.tell()
 	_pose(0.0)
 
@@ -178,6 +186,10 @@ func hit(source: Vector3, power: int, over: bool = false) -> void:
 		return
 	var away := feet - source
 	away.y = 0.0
+	if kind=="erratum" and state not in ["recover","open"]:
+		arena.offer("Wait for the wax to cool",5)
+		arena.fx.burst(center(),Signs.ROSE,0.47)
+		return
 	if kind == "snuff_beetle" and state != "turned":
 		if over:
 			stagger()
@@ -196,12 +208,15 @@ func hit(source: Vector3, power: int, over: bool = false) -> void:
 		return
 	s.sound("clang" if kind == "mantis" else "hit", feet)
 	arena.fx.burst(center() - away.normalized()*0.14, Signs.PEARL, 0.5 if power==1 else 0.79, away)
-	if kind != "mantis" and state not in ["open", "turned"]:
+	if kind not in ["mantis","erratum"] and state not in ["open", "turned"]:
 		_change("hurt", 0.35 if not flying else 0.48)
 		_step(away.normalized() * 0.19)
 
 
 func _light(dt: float) -> bool:
+	if kind=="erratum" and state not in ["recover","open"]:
+		charge = 0
+		return false
 	if not s.lit(body, 4.3) or not arena.clear(s.p.lamp_position(), center()):
 		charge = maxf(0.0, charge - dt * 0.24)
 		return false
@@ -357,6 +372,7 @@ func _choose(distance: float) -> String:
 			if distance < 3.0:
 				return "smear"
 		"ink_moth": return "fall"
+		"erratum": return "cross_out"
 		"margin_hound":
 			if distance < 4.15:
 				return "bite"
@@ -414,6 +430,14 @@ func _wind(plan: String) -> void:
 func _release() -> void:
 	var spec: Array = MOVES[move]
 	match move:
+		"cross_out":
+			# The middle stroke follows the recorded position. The two
+			# outer strokes converge on either side, leaving narrow gaps.
+			var across := heading.cross(Vector3.UP)
+			for side:float in [-1.0,0.0,1.0]:
+				var tip := center()+across*side*1.25
+				arena.fire(tip,aim+across*side*0.64-tip,false)
+			s.sound("throw",feet)
 		"spit":
 			arena.fire(center(), aim - center(), false)
 			s.sound("wick_spit", feet)
@@ -535,6 +559,11 @@ func tick(dt: float) -> void:
 				arena.offer("Shell open  ·  hold light or strike", 3)
 			elif state == "open" and kind == "mantis":
 				arena.offer("The bell is still  ·  strike", 3)
+			elif state == "recover" and kind=="erratum":
+				if not lit:
+					arena.offer("The wax cools   ·   Light or strike",3)
+				var perch:Vector3 = s.p.position-heading*1.54+Vector3.UP*0.47
+				_fly_to(home+(perch-home).limit_length(4.8),speed,dt)
 			elif state == "recover" and flying and not lit:
 				if kind != "mask_gull" or left < 0.36:
 					_fly_to(home, speed, dt)

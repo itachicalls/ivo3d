@@ -6,6 +6,7 @@ signal chosen(id: String)
 signal adjusted(id: String, direction: int)
 
 const Cover := preload("res://book/cover.gd")
+const Pockets := preload("res://book/pockets.gd")
 const RANKS := {
 	"rank_influence": ["Influence", "Quieted fears walk with you longer."],
 	"rank_ward": ["Ward", "Your cloak holds longer against a blow."],
@@ -23,11 +24,11 @@ const CONTROLS := [
 	["Look", "Mouse", "Right stick"],
 	["Zoom", "Mouse wheel", "—"],
 	["Walk slowly", "Ctrl", "Left shoulder"],
-	["Dash", "Shift", "Right shoulder"],
+	["Dash   /   evade", "Shift   /   Q + Shift", "RB   /   LT + RB"],
 	["Leap   /   release", "Space", "A"],
 	["Hold lantern", "Left click   /   X", "Right trigger"],
 	["Hold cloak", "Right click   /   Q", "Left trigger"],
-	["Strike", "F", "X"],
+	["Strike   ·   heavy third", "F", "X"],
 	["Throw shard", "R", "B"],
 	["Listen", "E", "Y"],
 	["Pause", "Esc", "Start"],
@@ -45,6 +46,7 @@ const HEADINGS := {
 	"pause": "The breath holds.", "settings": "Settings", "controls": "Controls",
 	"cloak": "The cloak", "pages": "Pressed pages", "confirm": "Begin again?",
 	"music": "Music", "credits": "Sound & lettering",
+	"pockets": "The other sleeve",
 }
 
 var cover: Cover
@@ -57,6 +59,9 @@ var _history := ""
 var _pages: Array = []
 var _flags: Dictionary = {}
 var _paper := 0
+var _objects := []
+var _object := 0
+var _reverse := false
 var _rows: Dictionary = {}
 var _index := 0
 var _remember := 0
@@ -91,6 +96,9 @@ func open(home: String, endings: Array, saved := false, flags := {}, pages := []
 	_save = saved
 	_ending = ending
 	_flags = flags
+	_objects = Pockets.owned(flags)
+	_object = 0
+	_reverse = false
 	_pages = pages
 	var names := PackedStringArray()
 	for id in endings:
@@ -121,6 +129,7 @@ func _turn(key: String, selected := 0) -> void:
 		"pause":
 			_rows = {
 				"resume": "Resume", "cloak": "The cloak", "pages": "Pressed pages   %d / 7" % _pages.size(),
+				"pockets": "Field journal   %d / %d" % [_objects.size(), Pockets.OBJECTS.size()],
 				"settings": "Settings", "controls": "Controls", "music": "Credits", "title": "Return to title",
 			}
 		"confirm":
@@ -136,6 +145,8 @@ func _turn(key: String, selected := 0) -> void:
 			_rows["back"] = "Back"
 		"pages":
 			_rows = {"paper": "Page", "back": "Back"} if _pages.size() > 1 else {"back": "Back"}
+		"pockets":
+			_rows = {"object":"Find","turn":"Turn over","back":"Back"} if _objects else {"back":"Back"}
 		"music":
 			_rows = {"credits": "Sound & lettering", "back": "Back"}
 		"credits":
@@ -160,8 +171,11 @@ func _row_rect(i: int) -> Rect2:
 			spacing = 61.0
 			y = 582.0 - spacing * (_rows.size() - 1) * 0.5
 		"pause":
-			y = 215.0
-			spacing = 80.0
+			y = 204.0
+			spacing = 73.0
+		"pockets":
+			y = 630.0
+			spacing = 59.0
 		"settings":
 			y = 178.0
 			spacing = 61.0
@@ -216,6 +230,8 @@ func _draw() -> void:
 func _body() -> void:
 	var emph := 46 if options.large_text else 39
 	match _page:
+		"pockets":
+			_journal(emph)
 		"controls":
 			for i in CONTROLS.size() + 1:
 				var entry: Array = ["Action", "Keyboard & mouse", "Controller"] if i == 0 else CONTROLS[i - 1]
@@ -268,6 +284,33 @@ func _body() -> void:
 			ink("Ivo and the Glass Orchard", Vector2(800, 545), emph, GOLD, true)
 
 
+func _journal(px:int) -> void:
+	var count := Pockets.links(_flags).size()
+	var perk := "Two pairs quicken the wick. Four mend a mask after every fourth glint."
+	if count >= 2:
+		perk = "Quick wick   ·   " + ("Mend every fourth glint" if count >= 4 else "Two more pairs quicken mending")
+	if count == 3:
+		perk = "Quick wick   ·   One more pair quickens mending"
+	ink("%d / 7 paired   ·   %s" % [count,perk],Vector2(800,182),px-8,GOLD,true,1260)
+	if _objects.is_empty():
+		paint("props/coat",Vector2(800,344),Vector2(171,227))
+		ink("Look for a little brass flower off the path. Begin on the east of the Descent.",
+			Vector2(800,521),px,IVORY,true,1250)
+		return
+	var id:String = _objects[_object]
+	var item:Array = Pockets.OBJECTS[id]
+	var at := Vector2(400,398)
+	draw_arc(at,151,0,TAU,96,Color(GOLD,0.48),1.6,true)
+	draw_arc(at,161,-2.4,1.75,80,Color(GOLD,0.30),2.0,true)
+	var key:String = "props/"+item[2]
+	var extent := painting(key).get_size()
+	paint(key,at,extent*220.0/maxf(extent.x,extent.y))
+	ink(item[1]+("   ·   reverse" if _reverse else ""),Vector2(1000,248),px-6,SILVER,true,757)
+	ink(item[0],Vector2(1000,308),px+12,GOLD,false,780)
+	passage(item[4 if _reverse else 3],Vector2(1000,409),Vector2(781,134),px,true)
+	passage(Pockets.entry(_flags,id,_reverse),Vector2(1000,542),Vector2(803,99),px-6)
+
+
 func _value(id: String) -> String:
 	if id in RANKS:
 		return "%d   /   3" % int(_flags.get(id, 0))
@@ -292,6 +335,10 @@ func _row(i: int) -> void:
 	var px := mini(46 if options.large_text else 40, roundi(rect.size.y * 0.72))
 	if id == "paper":
 		text = _value(id)
+	elif id == "object":
+		text = "‹    %d   /   %d    ›" % [_object+1,_objects.size()]
+	elif id == "turn" and _reverse:
+		text = "Read the front"
 	if chosen_row:
 		var width := italic.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var focus := Vector2(at.x, _cursor)
@@ -321,7 +368,7 @@ func _footer() -> void:
 		ink(_history, Vector2(x, 789), 29, GOLD, true, wide)
 	var choose := "D-pad    Choose       A    Select" if _pad else "Up / Down    Choose       Enter    Select"
 	var id: String = _rows.keys()[_index]
-	if (_page == "settings" and id in SETTINGS) or id == "paper":
+	if (_page == "settings" and id in SETTINGS) or id in ["paper","object"]:
 		choose = "D-pad    Adjust" if _pad else "Left / Right    Adjust"
 	elif id in RANKS:
 		choose = "A    Spend a thread" if _pad else "Enter    Spend a thread"
@@ -368,6 +415,13 @@ func _activate(direction: int) -> void:
 		_sound("ui_ok")
 	elif id == "paper":
 		_paper = posmod(_paper + (-1 if direction < 0 else 1), _pages.size())
+		_sound("page")
+	elif id == "object":
+		_object = posmod(_object + (-1 if direction < 0 else 1), _objects.size())
+		_reverse = false
+		_sound("page")
+	elif id == "turn":
+		_reverse = not _reverse
 		_sound("page")
 	elif direction != 0:
 		return
@@ -434,7 +488,7 @@ func _input(event: InputEvent) -> void:
 					action = "ok"
 					if _page == "settings" and _rows.keys()[i] in SETTINGS:
 						action = "left" if local.x < rect.end.x - 137 else "right"
-					elif _rows.keys()[i] == "paper":
+					elif _rows.keys()[i] in ["paper","object"]:
 						action = "left" if local.x < rect.get_center().x else "right"
 				break
 	if action.is_empty():

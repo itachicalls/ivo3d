@@ -387,7 +387,15 @@ func _ending(which: String) -> void:
 		await _ask("Listen at the crack")
 		await _beam("Seal Cinder", "credits")
 	else:
-		await _ask("Listen to the eye", 0, "credits")
+		await _ask("Listen to the eye")
+		var driver = preload("res://qa/breath_driver.gd").new()
+		for i in 4900:
+			if game.mode=="credits":
+				break
+			driver.step(game)
+			await process_frame
+		driver.release()
+		_check(driver.seen==[0,1,2,3],"not all summit phases")
 	_check(game.mode == "credits", "missing credits for " + which)
 	_flag("ending_" + which)
 	expected_endings.append(which)

@@ -195,6 +195,17 @@ func parry() -> void:
 	var shot = arena._shots[0]
 	expect(shot.node._kind==Flight.PARRY and shot.velocity.z<0,"distinct return")
 	expect(game.hp==3 and shot.node._age<0.16,"clean parry")
+	expect(arena._riposte>0.0,"fresh cloak opens a counter")
+	stage.p.aiming = false
+	stage.p.guarding = false
+	arena.spawn("auditor",MARK+Vector3.FORWARD*1.62,"trial_counter")
+	var auditor = arena._fears.back()
+	arena.attack("strike")
+	expect(auditor.hp==2 and arena._riposte==0.0,"one powered answer")
+	arena.attack("strike")
+	expect(auditor.hp==1,"no repeat bonus")
+	arena.attack("strike")
+	expect(not auditor.wild(),"heavy chain finishes")
 	arena.quiet_all()
 	await frame()
 	expect(arena._shots.is_empty() and not is_instance_valid(shot.node),"room cleanup")

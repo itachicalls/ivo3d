@@ -1,5 +1,5 @@
 IVO AND THE GLASS ORCHARD
-Cinematic edition 1.1 | Windows x64 | Unsigned build
+The Other Sleeve | Expanded edition | Windows x64 | Unsigned build
 
 Extract the whole folder, then double-click IVO.exe. Leave IVO.pck next to
 it. No installation, account or Godot editor is required.
@@ -15,16 +15,31 @@ Leap: Space. Hold for height. Listen and enter doors: E.
 Hold the lantern: X or left mouse. Let go to recover soot.
 Raise the cloak: Q or right mouse. Strike: F. Throw a shard: R.
 Once learned: Space again in the air for Moth Burst; Shift for Sentence.
-Esc opens the book: controls, settings, pressed pages and cloak threads.
+Esc opens the book: Field journal, pressed pages, cloak and settings.
 The Controls page also lists controller inputs.
+
+Tap F in sequence for a heavy third strike. Catch an attack just as you
+raise the cloak to strengthen the next strike. Q + Shift (LT + RB) evades
+in the direction of movement, or steps back at rest. After the Theater,
+face incoming glass and hold both the lantern and the cloak to return it.
+
+Look for brass flowers off the road, beginning on the right in the Descent.
+Listen to keep an object. In Field journal, press Left/Right on the number
+to browse. Choose Turn over for a clue or a memory of a return visit.
+Finding pairs quickens lantern recovery, then mends the mask more often.
+No object collection is required for any ending.
 
 A gold moth marks a calmed ally. Ivo's shards fly gold, incoming glass
 is rose-red, and a successful glass parry sends back a mint-green shard.
 
 Fruit marks your return point. Continue restores the last room or fruit,
 not the precise spot where you left. Begin again replaces this edition's
-checkpoint after confirmation. Discovered ending titles remain.
+checkpoint and field journal after confirmation. Ending titles remain.
+At the summit, return to the eye to retry the current phase. You can
+withdraw down the roots or take the door home without losing a phase.
 
 This edition keeps saves under %APPDATA%\IVO-3D. It does not use the
 original game's save. It shares progress with the previous 3D edition.
+Close earlier editions before playing. Back up orchard-v1.json and its
+.bak file before switching versions or choosing Begin again.
 See licenses for recording, font and engine credits.

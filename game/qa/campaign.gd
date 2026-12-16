@@ -406,13 +406,14 @@ func _canopy() -> void:
 	if g.profile.anchor != 4 or not "Listen to the eye" in g.stage.prompt:
 		_fail("missed summit eye")
 	await _listen("summit eye")
-	_start("eye and Spoken paintings", 600)
+	_start("Held Breath and returning voice", 5800)
+	var driver = preload("res://qa/breath_driver.gd").new()
 	while g.mode != "credits":
-		if g.mode == "speech" and g.elapsed > 0.25:
-			Input.action_press("listen")
-			await process_frame
-			Input.action_release("listen")
+		driver.step(g)
 		await process_frame
+	driver.release()
+	if driver.seen != [0,1,2,3] or g.profile.flags.get("breath_phase")!=3:
+		_fail("summit fight incomplete")
 
 
 func _finish() -> void:

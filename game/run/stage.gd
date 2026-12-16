@@ -1,6 +1,13 @@
 extends Node3D
 
 const Attention = preload("res://run/attention.gd")
+const Pockets = preload("res://book/pockets.gd")
+const MARGINS := {"descent":"garden","glade":"garden","weir":"ferry","ink":"blotter",
+	"ribs":"drawer","salt":"curtain","nursery":"balance","canopy":"thread",
+	"tombs":"traces","bridge":"traces","pear":"traces","nave":"traces",
+	"loft":"traces","choir":"traces","conservatory":"traces"}
+var margin
+var mend_every := 5
 const Soil := ["descent", "glade", "tombs", "bridge", "pear", "canopy"]
 var art := preload("res://atelier/objects.gd").new()
 var scenery := preload("res://scenery/orchard.gd").new()
@@ -43,6 +50,11 @@ func setup(game, id:String, script:Script) -> void:
 	chapter = script.new()
 	add_child(chapter)
 	chapter.build(self)
+	refresh_pockets()
+	if room in MARGINS:
+		margin = load("res://finds/%s.gd" % MARGINS[room]).new()
+		add_child(margin)
+		margin.setup(self)
 	reset()
 	if f.get("cinder_following", false):
 		_companion(p.position - p.facing + Vector3.RIGHT * 0.85)
@@ -175,8 +187,13 @@ func xp(amount:int) -> void:
 		f.craft_next = mini(22,f.craft_next+2)
 		note("A thread for the cloak.   ·   Pause to weave it.")
 
+func refresh_pockets() -> void:
+	var pairs := Pockets.links(f).size()
+	p.quick_wick = pairs >= 2
+	mend_every = 4 if pairs >= 4 else 5
+
 func hurt(from:Vector3) -> void:
-	if busy() or immunity > 0:
+	if busy() or immunity > 0 or p.evading:
 		return
 	if p.guarding:
 		immunity = 0.32
@@ -199,6 +216,8 @@ func hurt(from:Vector3) -> void:
 	if g.hp <= 0:
 		revise()
 		set_physics_process(true)
+	else:
+		save()
 
 func _physics_process(dt:float) -> void:
 	# Fatal damage suspends tick immediately. Keep only the pose and marks
@@ -230,6 +249,10 @@ func reset() -> void:
 		cinder.position = at + Vector3.RIGHT
 	immunity = 2.0
 	actions.block_until = time + 0.3
+	if chapter.has_method("retry"):
+		chapter.retry()
+	if margin:
+		margin.retry()
 
 func _companion(at:Vector3) -> void:
 	cinder = actor("cinder",at,1.22)
@@ -295,7 +318,7 @@ func _collect() -> void:
 			drop.hide()
 			f.glints += 1
 			p.soot = minf(1,p.soot+0.12)
-			if int(f.glints)%5 == 0:
+			if int(f.glints)%mend_every == 0:
 				g.hp = mini(g.hp+1,4)
 			sound("glint",drop.position)
 			set_flag(drop.get_meta("key"))
@@ -318,6 +341,8 @@ func tick(dt:float) -> void:
 		return
 	_collect()
 	chapter.tick(dt)
+	if margin and not busy():
+		margin.step(dt)
 	if not busy():
 		foes.tick(dt)
 	if not busy():

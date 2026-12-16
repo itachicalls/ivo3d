@@ -17,6 +17,8 @@ SUITES = {
     "story": ("story", "STORY PASS:"),
     "menu": ("menu", "MENU PASS:"),
     "combat": ("combat", "COMBAT_OK"),
+    "finds": ("finds", "FINDS_OK"),
+    "summit": ("summit", "SUMMIT_OK"),
 }
 
 
@@ -41,12 +43,12 @@ def run(game, drivers, case, editor):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="Godot_v4.7-stable_win64_console.exe")
-    parser.add_argument("--pack", type=Path, default=ROOT / "build/Ivo-3D-Cinematic-1.1/IVO.pck")
+    parser.add_argument("--pack", type=Path, default=ROOT / "build/Ivo-3D-Other-Sleeve/IVO.pck")
     args = parser.parse_args()
     pack = args.pack.resolve(strict=True)
     with TemporaryDirectory(prefix="ivo-drivers-") as folder:
         drivers = Path(folder)
-        for suite, _ in set(SUITES.values()):
+        for suite in {name for name, _ in SUITES.values()} | {"breath_driver"}:
             filename = suite + ".gd"
             script = (ROOT / "game/qa" / filename).read_text(encoding="utf-8")
             # Only QA-to-QA imports move. All production paths, including the

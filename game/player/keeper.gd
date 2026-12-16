@@ -42,6 +42,14 @@ var camera: Camera3D
 var model: Portrait
 var aiming := false
 var guarding := false
+var quick_wick := false
+var evading:bool:
+	get: return _slip > 0.06
+var perfect_guard:bool:
+	get: return guarding and _guard_age < 0.2
+var _guard_age := 0.0
+var _slip := 0.0
+var _slip_dir := Vector3.ZERO
 var soot := 1.0
 var facing := Vector3.FORWARD
 var push := Vector3.ZERO
@@ -129,6 +137,8 @@ func reset_at(at: Vector3, backward: bool = false) -> void:
 	_throw_cool = 0.0
 	_dash = 0.0
 	_dash_cool = 0.0
+	_slip = 0.0
+	_guard_age = 0.0
 	_strike_queue = 0.0
 	_swing = 0.0
 	_combo = 0
@@ -216,6 +226,7 @@ func _rank(kind: String) -> int:
 
 
 func _actions(dt: float, grounded: bool, wish: Vector3) -> void:
+	_slip = maxf(0.0, _slip - dt)
 	_dash = maxf(0.0, _dash - dt)
 	_dash_cool = maxf(0.0, _dash_cool - dt)
 	_throw_cool = maxf(0.0, _throw_cool - dt)
@@ -229,7 +240,14 @@ func _actions(dt: float, grounded: bool, wish: Vector3) -> void:
 			_spent -= 1
 			_refill = 0.0
 
-	var ready_to_act := _dash <= 0.0 and _swing <= 0.0 and _recovery <= 0.0
+	var ready_to_act := _slip <= 0.0 and _dash <= 0.0 and _swing <= 0.0 and _recovery <= 0.0
+	if ready_to_act and grounded and _pressed("dash") and _dash_cool <= 0.0 \
+			and Input.is_action_pressed("guard") and not flags.get("lent_burst",false):
+		_slip = 0.24
+		_slip_dir = wish.normalized() if wish.length_squared() > 0.01 else -_orbit.heading
+		_dash_cool = 0.82
+		ready_to_act = false
+		sound.emit("coat")
 	var dash: bool = ready_to_act and grounded and _pressed("dash") and _dash_cool <= 0.0 \
 			and flags.get("sentence", false) and not flags.get("lent_burst", false)
 	var strike := ready_to_act and _strike_queue > 0.0 and not dash
@@ -239,7 +257,7 @@ func _actions(dt: float, grounded: bool, wish: Vector3) -> void:
 	if hands_free and shine:
 		soot = maxf(0.0, soot - 0.2 * dt)
 	elif not shine:
-		soot = minf(1.0, soot + 0.12 * dt)
+		soot = minf(1.0, soot + (0.17 if quick_wick else 0.12) * dt)
 	var lit := hands_free and shine and soot > 0.0
 	if lit and not aiming:
 		sound.emit("beam_on")
@@ -256,6 +274,7 @@ func _actions(dt: float, grounded: bool, wish: Vector3) -> void:
 		_ward = minf(1.0, _ward + 0.42 * dt)
 	if block and not guarding:
 		sound.emit("guard_up")
+	_guard_age = _guard_age + dt if block and guarding else 0.0
 	guarding = block
 
 	if dash or strike:
@@ -300,7 +319,10 @@ func _steer(dt: float, grounded: bool, wish: Vector3) -> void:
 		accel = 44.0 if grounded else 13.0
 	elif flat.dot(wish) < 0.0:
 		accel *= 1.35
-	if _dash > 0.0:
+	if _slip > 0.0:
+		flat = _slip_dir * (6.4 + 5.1*sin(PI*_slip/0.24))
+		facing = _orbit.heading
+	elif _dash > 0.0:
 		flat = facing * 14.0
 	elif _swing > 0.0 and grounded:
 		flat = flat.move_toward(Vector3.ZERO, dt * 27.0)
@@ -399,6 +421,10 @@ func _move(dt: float, grounded: bool) -> void:
 func _pose(dt: float, speed: float, grounded: bool) -> void:
 	var angle := atan2(-facing.x, -facing.z)
 	model.global_rotation = Vector3(0.0, angle, 0.0)
+	if _slip > 0.0:
+		var lean := 0.22*sin(PI*_slip/0.24)
+		model.rotate_object_local(Vector3.RIGHT, -lean)
+		model.rotate_object_local(Vector3.BACK, -lean*_slip_dir.dot(facing.cross(Vector3.UP)))
 	model.pose(dt, speed, velocity.y, grounded, aiming, guarding, _swing / SWINGS[_combo], soot)
 	_update_visibility()
 

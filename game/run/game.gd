@@ -108,7 +108,7 @@ func command(id:String) -> void:
 				profile.begin()
 			elif not profile.read(ROOMS):
 				return
-			hp = 4
+			hp = clampi(int(profile.flags.get("mask_health",4)),1,4)
 			travel(profile.room,profile.backward,id=="continue")
 		"title": _title()
 		"quit": get_tree().quit()
@@ -160,6 +160,9 @@ func _change() -> void:
 	save()
 
 func save() -> void:
+	# A revision reloads at a fruit, never at zero health. Older v1 runs
+	# have no mask field and retain the old full-health default.
+	profile.flags.mask_health = hp if hp > 0 else 4
 	saved = profile.write()
 	if not saved and stage:
 		stage.note("The checkpoint could not be saved.")
@@ -261,6 +264,7 @@ func _physics_process(dt:float) -> void:
 				if mode == "revision":
 					hp = 4
 					stage.reset()
+					save()
 					stage.note("The page revises.")
 					elapsed = 0
 					mode = "in"
