@@ -35,6 +35,14 @@ def finish(im, dest, weight=1.0):
     brush = np.hstack([brush, brush[:, ::-1]])
     brush = np.vstack([brush, brush[::-1]])
     tooth += np.tile(brush, (h//832 + 1, w//404 + 1))[:h, :w] * .85
+    # Hand-loom twill with a drifting 2/2 crossing and intermittent slubs.
+    # The finer, submillimetre normal field is evaluated at runtime.
+    if dest[0] < 1024 or dest[1] == 0:
+        y, x = np.indices((h, w), dtype="float32")
+        weft = (x+.4*np.sin(.081*y)) * tau / 3.35
+        warp = (y+.6*np.sin(.057*x)) * tau / 3.72
+        crossing = .5+.5*np.sin((weft+warp)*.25)
+        tooth += (np.sin(weft)*crossing+np.sin(warp)*(1-crossing))*10
     rgb = np.asarray(im, dtype=np.float32)
     rgb += tooth[:, :, None] * weight * (.35 + rgb / 148)
     atlas.paste(Image.fromarray(rgb.clip(0, 255).astype("uint8")), dest)
@@ -149,7 +157,16 @@ def trimmings():
             if i % 5 == 1:
                 d.line((xx, yy, xx-27, yy+11, xx-31, yy+28), "#b3967e", 1)
             x, y = xx, yy
-    finish(mask, (1024, 1024), .29)
+    # Hairline crazing at the periphery of the glaze.
+    for _ in range(47):
+        x, y = rand.choice((rand.randrange(82), rand.randrange(430, 512))), rand.randrange(512)
+        angle = rand.random()*tau
+        for _ in range(rand.randrange(3, 15)):
+            angle += rand.uniform(-.85, .85)
+            xx, yy = x+cos(angle)*rand.uniform(2, 13), y+sin(angle)*rand.uniform(2, 13)
+            d.line((x, y, xx, yy), "#c2ac94", 1)
+            x, y = xx, yy
+    finish(mask, (1024, 1024), .22)
     for i, c in enumerate(["211727", "382338", "704c43", "bc8552", "f4cb87", "362d44",
                            "745982", "929760", "52413b", "ae9280", "ddc7a9", "bfd6b3"]):
         x, y = i % 4, i // 4
@@ -159,7 +176,11 @@ def trimmings():
             pos = (1024+x*256, 1536+(y-1)*256)
         size = (128, 512) if y == 0 else (256, 256)
         material = wash(size, [(0, c), (1, c)])
-        finish(material, pos, .73)
+        if i == 9:
+            # Soft buckskin, not the cloudy pigment used on the panels.
+            grain = rng.normal(0., 5., (256, 256, 1))
+            material = Image.fromarray((np.array(material)+grain).clip(0, 255).astype("uint8"))
+        finish(material, pos, .23 if i == 9 else .73)
 
 
 if __name__ == "__main__":

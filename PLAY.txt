@@ -1,11 +1,14 @@
 IVO AND THE GLASS ORCHARD
-Third-person edition | Windows x64 | Playtest build
+Cinematic edition | Windows x64 | Unsigned build
 
 Extract the whole folder, then double-click IVO.exe. Leave IVO.pck next to
 it. No installation, account or Godot editor is required.
 
-Begin with Enter. Turn the page with E, Space or left click. Tab skips
-the current exchange. Follow the moths to the first arch.
+Begin with Enter. The 3D sequences play automatically. Press E or left
+click to advance one line, Tab to skip the exchange, or Esc to pause.
+Conversations wait for you. Follow the moths to the first arch.
+Large text extends subtitle time. Reduced motion locks each cinematic
+camera while the characters perform.
 
 Move: WASD or arrows. Look: mouse. Zoom: wheel. Walk: Ctrl.
 Leap: Space. Hold for height. Listen and enter doors: E.
@@ -20,4 +23,5 @@ not the precise spot where you left. Begin again replaces this edition's
 checkpoint after confirmation. Discovered ending titles remain.
 
 This edition keeps saves under %APPDATA%\IVO-3D. It does not use the
-original game's save. See licenses for recording, font and engine credits.
+original game's save. It shares progress with the previous 3D edition.
+See licenses for recording, font and engine credits.

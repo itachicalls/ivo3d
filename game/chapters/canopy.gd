@@ -31,7 +31,7 @@ const SHARED := [
 	["", "The coat is on the hook. The door is open onto real air.", "end_door"],
 ]
 const TENDED := [
-	["", "You turn before the eye opens.", "crack"],
+	["", "You turn before the eye opens.", "turn"],
 	["", "The crack closes. She stays inside the glass.", "end_glass"],
 	["", "She does not forgive you. She does not stop loving the smell of the story.", "end_glass"],
 	["", "The lamps are lit. Every one of them.", "end_keeper"],
@@ -270,11 +270,11 @@ func _choose() -> void:
 		_finale("spoken", SPOKEN)
 
 
-func _finale(which: String, paintings: Array) -> void:
+func _finale(which: String, sequence: Array) -> void:
 	if closing:
 		return
 	closing = true
-	w.say(paintings, Vector3.INF, _curtain.bind(which))
+	w.say(sequence, Vector3.INF, _curtain.bind(which))
 
 
 func _curtain(which: String) -> void:

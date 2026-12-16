@@ -31,7 +31,7 @@ func run(root) -> void:
 		await frames(66)
 		if game.stage == null or game.stage.room != id:
 			push_error("Failed to enter " + id)
-			get_tree().quit(1)
+			await _finish(1)
 			return
 		game.p.reset_at(MARKS[id]+Vector3.UP*0.02)
 		await frames(12)
@@ -45,8 +45,21 @@ func run(root) -> void:
 			game.p.camera.turn(Vector2(PI/0.0026,0),0.016,1,false)
 			await frames(8)
 			await capture("keeper")
-	print("TOUR_OK ", MARKS.size())
-	get_tree().quit()
+	await _finish(0)
+
+func _finish(code: int) -> void:
+	# The tour starts as a child of the game. Outlive its audio players so
+	# the real-time mixer can retire playbacks even under --fixed-fps.
+	var tree := get_tree()
+	reparent(tree.root)
+	game.queue_free()
+	game = null
+	for mix in 6:
+		await tree.process_frame
+		OS.delay_msec(20)
+	if code == 0:
+		print("TOUR_OK ", MARKS.size())
+	tree.quit(code)
 
 func frames(n:int) -> void:
 	for i in n:

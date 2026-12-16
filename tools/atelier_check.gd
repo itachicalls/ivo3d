@@ -1,17 +1,9 @@
 extends SceneTree
-## Run from IVO-3D (outside game/): godot --headless --script tools/atelier_check.gd
-## Load PNGs directly for this standalone smoke test. No editor or imports.
+## Run after import: godot --headless --path game --script ../tools/atelier_check.gd
+## Check the same material maps and texture import paths as the release.
 ## For the Forward+ contact sheet, omit --headless and append -- --plate.
 
-class Studio extends "res://game/atelier/objects.gd":
-	var textures := {}
-
-	func _texture(path: String) -> Texture2D:
-		if not textures.has(path):
-			var image := Image.load_from_file("res://game/assets/paintings/"+path+".png")
-			image.generate_mipmaps()
-			textures[path] = ImageTexture.create_from_image(image)
-		return textures[path]
+const Studio = preload("res://atelier/objects.gd")
 
 
 func _initialize() -> void:
@@ -103,5 +95,5 @@ func _plate(studio: Studio) -> void:
 		bank.scale = Vector3.ONE*0.714
 	for i in 6:
 		await RenderingServer.frame_post_draw
-	var result := view.get_texture().get_image().save_png("res://tools/atelier_plate.png")
+	var result := view.get_texture().get_image().save_png("res://../tools/atelier_plate.png")
 	assert(result == OK)

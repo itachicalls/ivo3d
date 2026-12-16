@@ -95,10 +95,14 @@ func build(s) -> void:
 	s.checkpoint(Vector3(8.85, 0, -6.35))
 	_gallery()
 	_guide()
-	# Paintings need no camera target. If a transition still owns the stage,
+	# The prologue has its own camera. If a transition still owns the stage,
 	# the first active tick picks up the same beat. Maren waits for the spawn.
-	if not _has("prologue_seen") and _first_waking() and not s.busy():
+	if opens_on_film() and not s.busy():
 		_greet()
+
+
+func opens_on_film() -> bool:
+	return not _has("prologue_seen") and _first_waking()
 
 
 func _has(key: String) -> bool:
@@ -244,7 +248,7 @@ func _first_waking() -> bool:
 func _greet() -> void:
 	var face := MAREN + Vector3.UP * 1.72
 	var first := _first_waking()
-	if first and not _has("prologue_seen"):
+	if opens_on_film():
 		w.say(PROLOGUE, Vector3.INF, _heard.bind("prologue_seen"))
 	elif int(w.f.get("deaths", 0)) > 0 and not _has("death_acknowledged"):
 		w.say([["Maren", "You have stood here before. The room pretends not to know."]],

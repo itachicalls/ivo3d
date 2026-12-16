@@ -148,9 +148,21 @@ func _begin() -> void:
 	while g.mode != "speech" or g.elapsed < 0.25:
 		await process_frame
 	var hud = g.book._margins
-	_check(not menu.visible and hud.visible and hud.plate == "field", "missing first panel")
+	_check(not menu.visible and hud.visible and hud.shot == "field" and g.cinema.take
+		and root.get_camera_3d() == g.cinema.take.camera, "missing first live shot")
+	await _key(KEY_ESCAPE)
+	_page("pause","pause","resume")
+	var frozen:float = g.cinema.take.time
+	for i in 16:
+		await process_frame
+	_check(frozen == g.cinema.take.time, "film advanced under pause menu")
+	await _key(KEY_ENTER)
+	for i in 18:
+		await process_frame
+	_check(g.cinema.take.time > frozen and hud.visible, "film did not resume")
 	await _key(KEY_E)
-	_check(g.mode == "speech" and hud.plate == "keepers", "expected exactly one panel advance")
+	_check(g.mode == "speech" and hud.shot == "keepers" and g.cinema.key == "keepers",
+		"expected exactly one shot advance")
 	while g.elapsed < 0.25:
 		await process_frame
 	phase = "skip prologue and greeting"
@@ -159,6 +171,8 @@ func _begin() -> void:
 		await process_frame
 	_check(g.profile.flags.get("prologue_seen", false) and hud.speaker == "Maren",
 		"skip did not reach Maren")
+	_check(not g.cinema.take and g.stage.visible and root.get_camera_3d() == g.p.camera
+		and g.cinema.speaker != null, "missing live Maren performance after skip")
 	await _key(KEY_TAB)
 	while g.mode != "play" or not g.p.is_on_floor():
 		await process_frame

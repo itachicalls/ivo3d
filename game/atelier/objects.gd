@@ -5,6 +5,10 @@ extends Node3D
 const Banks = preload("banks.gd")
 const Relics = preload("relics.gd")
 const VARNISH = preload("varnish.gdshader")
+const SHALE = preload("shale.png")
+const ALABASTER = preload("alabaster.png")
+const LOAM = preload("loam.png")
+const HEARTWOOD = preload("heartwood.png")
 const ART = "res://assets/paintings/"
 const CARVINGS = [
 	"pear","fruit","fruit_dark","lantern","seed","light_seed","mirror","arch","gate",
@@ -29,12 +33,30 @@ func _texture(path: String) -> Texture2D:
 
 
 func _finish(mesh: ArrayMesh, painting := "", projection := Vector4(1,1,0.5,1), ground := false) -> void:
-	var key := [painting,projection,ground]
+	var key := [painting,projection,room if ground else ""]
 	if not _materials.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = VARNISH
 		material.set_shader_parameter("strokes",_texture("props/ground_orchard"))
 		material.set_shader_parameter("frequency",0.51 if ground else 1.98)
+		var grain: Texture2D = SHALE
+		# Tile frequency, damp coverage, metal inlay, directional grain.
+		var weather := Vector4(0.29,0.34,0.0,0.0)
+		if ground:
+			match room:
+				"descent","glade","pear":
+					grain = LOAM
+					weather = Vector4(0.36,0.54,0.0,0.0)
+				"weir","nave","loft","choir":
+					weather = Vector4(0.275,0.86,0.74,0.0)
+				"canopy","nursery":
+					grain = HEARTWOOD
+					weather = Vector4(0.34,0.18,0.0,1.0)
+				"salt","ink","ribs","conservatory":
+					grain = ALABASTER
+					weather = Vector4(0.217,0.38,0.95,0.0)
+		material.set_shader_parameter("relief",grain)
+		material.set_shader_parameter("weather",weather)
 		if not painting.is_empty():
 			material.set_shader_parameter("original",_texture(painting))
 			material.set_shader_parameter("projection",projection)
@@ -59,6 +81,8 @@ func floor_piece(center: Vector3, size: Vector2, memory: bool = false) -> Static
 	var surface := MeshInstance3D.new()
 	surface.name = "carving"
 	surface.mesh = _banks[key]
+	# Offset by the original placement, never the moving body's current pose.
+	surface.set_instance_shader_parameter(&"footprint",Vector4(size.x*0.5,size.y*0.5,center.x,center.z))
 	body.add_child(surface)
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()

@@ -66,8 +66,8 @@ func hud(hp: int, soot: float, hint: String, progress: float = -1.0) -> void:
 	_margins.status(hp, clampf(soot, 0.0, 1.0), hint, progress)
 
 
-func speech(speaker: String, line: String, panel: String = "") -> void:
-	_margins.speak(speaker, line, panel)
+func speech(speaker: String, line: String, shot: String = "") -> void:
+	_margins.speak(speaker, line, shot)
 	_focus()
 
 
@@ -136,4 +136,5 @@ func _adjust(id: String, direction: int) -> void:
 func _apply_picture() -> void:
 	var viewport := get_viewport()
 	viewport.scaling_3d_scale = 1.0 if options.quality else 0.75
-	viewport.msaa_3d = Viewport.MSAA_2X if options.quality else Viewport.MSAA_DISABLED
+	viewport.msaa_3d = Viewport.MSAA_4X if options.quality else Viewport.MSAA_DISABLED
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if options.quality else Viewport.SCREEN_SPACE_AA_DISABLED

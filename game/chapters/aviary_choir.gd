@@ -11,6 +11,12 @@ const PERCH = Vector3(0, 5.9, -24.8)
 const BREAST = PERCH + Vector3.UP * 2.5
 const RING = Vector3(0, 0, -42.5)
 const LANDING = Vector3(0, 3.9, -54.2)
+const VERSE := [
+	["Chorister", "A mother lay down, and would not wake.", "verse"],
+	["Chorister", "Her griefs hang in glass. They have learned to breathe.", "verse"],
+	["Chorister", "And one of them is not a grief. One of them is a—", "verse"],
+	["", "The water closes over the last word.", "verse"],
+]
 
 var w
 var ring
@@ -193,12 +199,7 @@ func _end_song(true_verse: bool) -> void:
 		audio.region("choir", w.f)
 	if true_verse:
 		w.sound("thaw")
-		w.say([
-			["Chorister", "A mother lay down, and would not wake.", "field"],
-			["Chorister", "Her griefs hang in glass. They have learned to breathe.", "field"],
-			["Chorister", "And one of them is not a grief. One of them is a—", "field"],
-			["", "The water closes over the last word.", "field"],
-		], BREAST, _pendulum)
+		w.say(VERSE, BREAST, _pendulum)
 	else:
 		w.say(["A name goes out of the song."], BREAST, _pendulum)
 

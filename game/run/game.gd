@@ -17,6 +17,7 @@ const CARDS := {"descent":"I   ·   The Glass Orchard","weir":"II   ·   The Dro
 var p := Keeper.new()
 var book := preload("res://book/leaf.gd").new()
 var audio := preload("res://book/sound.gd").new()
+var cinema := preload("res://cinema/director.gd").new()
 var qa := "--qa" in OS.get_cmdline_user_args()
 var profile := Profile.new(qa)
 var stage:Stage
@@ -34,12 +35,14 @@ var continuing := false
 var saved := false
 var resume_mode := "play"
 var cooldown := 0.0
+var dissolve := 0.0
 
 func _ready() -> void:
 	Keeper.bind_inputs()
 	add_child(audio)
 	add_child(book)
 	add_child(p)
+	add_child(cinema)
 	p.enabled = false
 	p.hide()
 	book.command.connect(command)
@@ -74,6 +77,8 @@ func _notification(what:int) -> void:
 		_pause()
 
 func _title() -> void:
+	cinema.cut(self)
+	dissolve = 0.0
 	p.enabled = false
 	p.hide()
 	mode = "title"
@@ -88,6 +93,8 @@ func _title() -> void:
 	book.title(saved,profile.endings)
 
 func _pause() -> void:
+	dissolve = 0.0
+	book.fade(0)
 	resume_mode = mode
 	mode = "pause"
 	p.enabled = false
@@ -122,6 +129,7 @@ func command(id:String) -> void:
 func travel(id:String, reverse:=false, restore:=false) -> void:
 	if not id in ROOMS or mode == "out":
 		return
+	cinema.cut(self)
 	p.enabled = false
 	target = id
 	backward = reverse
@@ -177,20 +185,34 @@ func _line() -> void:
 	elapsed = 0
 	if passage.is_empty():
 		mode = "release"
-		book.speech("","")
+		# Keep the subtitle band through the fade; don't flash the HUD
+		# or chapter title over the last frames of the performance.
+		if not cinema.take:
+			book.speech("","")
 		return
 	var line = passage.pop_front()
-	if line is Array:
-		book.speech(line[0],line[1],line[2] if line.size()>2 else "")
-	else:
-		book.speech("",str(line))
+	var who:String = line[0] if line is Array else ""
+	var text:String = line[1] if line is Array else str(line)
+	var shot:String = line[2] if line is Array and line.size()>2 else ""
+	cinema.line(self,shot,who,text)
+	book.speech(who,text,shot)
 
 func _scene(dt:float) -> void:
-	stage.perform(dt)
+	cinema.tick(self,dt)
 	var release := mode == "release"
 	focus = move_toward(focus,0.0 if release else 1.0,dt*(4.2 if release else 1.65))
-	p.focus(point,0 if point==Vector3.INF or book.options.reduced_motion else focus)
+	if cinema.take:
+		if release:
+			book.fade(1.0-smoothstep(0.0,1.0,focus))
+	else:
+		stage.perform(dt)
+		p.focus(point,0 if point==Vector3.INF or book.options.reduced_motion else focus)
 	if release and focus == 0:
+		if cinema.take:
+			book.speech("","")
+			dissolve = 0.32
+		cinema.cut(self)
+		p.focus(point,0)
 		var action := then
 		then = Callable()
 		mode = "play"
@@ -198,15 +220,21 @@ func _scene(dt:float) -> void:
 		stage.actions.block_until = stage.time + 0.25
 		if action.is_valid():
 			action.call()
+		if dissolve > 0.0:
+			book.fade(1)
 	elif not release and elapsed > 0.16 and cooldown <= 0:
 		if Input.is_action_just_pressed("dash") or Input.is_key_pressed(KEY_TAB):
 			passage.clear()
 			_line()
 		elif Input.is_action_just_pressed("listen") or Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("lantern"):
-			audio.play("page")
+			if not cinema.take:
+				audio.play("page")
+			_line()
+		elif cinema.take and cinema.take.age >= cinema.duration:
 			_line()
 
 func finish(ending:String) -> void:
+	cinema.cut(self)
 	if not ending in profile.endings:
 		profile.endings.append(ending)
 	profile.flags["ending_"+ending] = true
@@ -220,6 +248,9 @@ func finish(ending:String) -> void:
 func _physics_process(dt:float) -> void:
 	elapsed += dt
 	cooldown -= dt
+	if dissolve > 0 and mode != "pause":
+		dissolve = maxf(0,dissolve-dt)
+		book.fade(smoothstep(0,0.32,dissolve))
 	if mode in ["play","speech"] and cooldown <= 0 and Input.is_action_just_pressed("pause"):
 		_pause()
 		return
@@ -236,8 +267,11 @@ func _physics_process(dt:float) -> void:
 				else:
 					_change()
 		"in":
-			book.fade(1-smoothstep(0.05,0.55,elapsed))
+			var opening:bool = stage.chapter.has_method("opens_on_film") and stage.chapter.opens_on_film()
+			book.fade(1.0 if opening else 1-smoothstep(0.05,0.55,elapsed))
 			if elapsed >= 0.55:
+				if opening:
+					dissolve = 0.32
 				p.enabled = true
 				mode = "play"
 				if target in CARDS and not profile.flags.get("seen_"+target,false):

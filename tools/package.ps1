@@ -6,7 +6,7 @@ param([string]$Godot = $env:GODOT)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $root 'game'
-$build = Join-Path $root 'build\Ivo-3D-Windows'
+$build = Join-Path $root 'build\Ivo-3D-Cinematic'
 $licenses = Join-Path $root 'licenses'
 
 if (-not $Godot) {
@@ -44,7 +44,7 @@ $staging = Join-Path $root ('build\export-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $staging | Out-Null
 $output = Join-Path $staging 'IVO.exe'
 $outputs = 'IVO.exe', 'IVO.pck' | ForEach-Object { Join-Path $staging $_ }
-& $editor --headless --path $game --export-release 'Windows Desktop' $output | Out-Host
+& $editor --headless --quiet --path $game --export-release 'Windows Desktop' $output | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Windows export failed (exit $LASTEXITCODE)." }
 foreach ($file in $outputs) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) {

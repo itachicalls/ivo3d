@@ -1,4 +1,24 @@
-# Production record · Windows campaign playtest 01
+# Production record · Windows cinematic edition
+
+2026-12-16 · Local, unsigned Windows x64 build. Prior 3D checkpoint `4c9014c`, original `61f481e`, original archive and previous Windows package kept separate. Verified 970 original files against the independent archive. Both Windows editions read the same 3D profile; QA uses process-specific files.
+
+## Implemented — cinematic pass
+
+* Real-time performances, 15 sets and 28 beats across the orchard prologue, true verse, chapel and three endings. Each uses 3D actors or animated geometry, timed light, lenses and sound, not the panel images. The run owns pause, manual advance, skip, auto playback and return. Ordinary dialogue retains manual pacing and adds gestures. The old panel directory and all QA scripts are excluded from export.
+* Blender keeper, articulated grip, fingers, gait, mask, fabric and lantern. Maren’s close-up hands went through a second pass: one continuous skin surface per hand, with nail detail. New cast geometry, shoulder/elbow/wrist pivots and creature locomotion, attack anticipation, follow-through, recovery and calm. Jointed procedural animation, not motion capture.
+* Finer terrain silhouettes, wood, soil and stone maps, revised props, moving foliage, local shafts, water reflections and 4× MSAA plus SMAA at high quality. Corrected overhanging branches and the Tombs bell rim after eight scenery clearance failures. Tour teardown now releases active audio streams before the mixer exits.
+
+## Tested — cinematic pass
+
+* `PACK_ROUTES_OK 9`: ran the nine drivers in README against exported `IVO.pck` with the matching Godot console, with tests external to the build. Three input-only completions matched the original tick counts below, zero deaths. Both Choir outcomes, 1,018 story assertions and 107 save reads passed. Pause, controller skip, keyboard advance, return to Maren and Continue passed. The standalone Windows executable separately started on Vulkan and exited cleanly.
+* `CINEMA_OK` on both project and packed assets: automatic playback of all six passages with control restoration, sampled image differences excluding captions, long reading time, fixed lens, lower quality and return to title. Staged lines, not a second narrative route test. `PACK_OK`: 15 rooms and 15 sets. `TOUR_OK`: all 15 rooms, no shutdown leaks. Reviewed close-ups and captured the actual opening to a separate 22.4 s, 720p30 stereo preview. The capture reported 8.37 ms mean GPU render time on this RTX 5070; not a gameplay frame-rate guarantee. Gameplay tour snapshots ranged from 94 to 436 draws.
+* `RIGS_OK`: keeper, 12 enemies, 13 supporting performers, 206 moving joints. 28 cast GLBs decoded and checked (740,030 vertices). Scenery smoke: zero failures. Terrain check: 15 regions. Atelier: 15 palettes and 32 carvings.
+
+## Limits
+
+The result is stylized cinematic fantasy, not photographic realism. Some scenery is still modular, with reliefs and painted horizons. No second-machine or physical-controller certification, independent human playthrough, rights clearance or signing. The open release gates at the end of this log still apply.
+
+# Previous build · Windows campaign playtest 01
 
 2026-12-15 · Godot 4.7 stable, Forward+, Windows x64, RTX 5070. Local build, not a commercial release candidate. Commands in `README.md`.
 

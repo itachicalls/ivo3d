@@ -1,9 +1,10 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, fog_disabled;
+render_mode cull_disabled, fog_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://scenery/horizon.gdshaderinc"
 
 uniform sampler2D wash : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
 uniform vec3 deep : source_color;
 uniform bool flooded;
 uniform bool copper;
@@ -34,19 +35,26 @@ void fragment() {
 	float tide = under.b * under.a * 0.8 + over.r * over.a;
 	float veil = smoothstep(0.02, 0.51, tide);
 	vec3 paint = mix(deep, air * 1.16, veil);
+	float distance_fade = smoothstep(17.0, 52.0, distance(CAMERA_POSITION_WORLD.xz, p));
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
 	if (flooded) {
-		float wave = sin(p.y * 15.0 + over.g * 25.0 + TIME * 1.5);
-		float tear = sin(p.y * 43.0 + p.x + under.b * 11.0 - TIME * 2.2);
-		vec2 distortion = vec2(wave + tear * 0.37, tear) * (0.006 + tide * 0.034);
-		float bearing = atan(ray.x, abs(ray.z)) * 0.45;
-		vec2 mirror = vec2(bearing + 0.5, waterline + ray.y * 0.52);
-		vec3 image = texture(plate, clamp(mirror + distortion, vec2(0.06), vec2(0.94))).rgb;
-		paint = deep + image * (0.56 + wave * 0.15) + under.rgb * 0.17 + over.rgb * 0.09;
-		paint += vec3(0.24, 0.73, 0.64) * smoothstep(1.65, 1.99, wave + tear) * tide;
+		// Low-amplitude capillaries riding a slower crossing swell. The
+		// renderer reflects visible columns, cages and moving actors; sky
+		// radiance fills the disoccluded and off-screen parts of the pool.
+		float wave = texture(ripples, p*vec2(0.052, 0.16) + flow).b - 0.5;
+		float tear = texture(ripples, p.yx*vec2(0.11, 0.081) - flow*0.66).b - 0.5;
+		vec2 slope = vec2(wave*0.067, tear*0.13) + drift*0.11;
+		NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(slope.x, 1.0, slope.y));
+		float near_pool = 1.0-distance_fade;
+		SPECULAR = 0.39 * near_pool;
+		ROUGHNESS = mix(0.22, 0.38, clamp(tide, 0.0, 1.0));
+		ALBEDO = deep * 0.49 * near_pool;
+		paint = deep * 0.65 + under.rgb * 0.19 + over.rgb * 0.11;
 	} else if (copper) {
 		float stroke = abs(p.x - 1.7 * sin(p.y * 0.33) - sin(p.y + tide) * 0.44);
 		paint += vec3(0.51, 0.115, 0.041) * exp(-stroke * 2.8) * (0.2 + veil);
 	}
-	float distance_fade = smoothstep(17.0, 52.0, distance(CAMERA_POSITION_WORLD.xz, p));
-	ALBEDO = mix(paint, painted_horizon(ray), distance_fade);
+	EMISSION = mix(paint, painted_horizon(ray), distance_fade);
 }

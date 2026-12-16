@@ -7,6 +7,8 @@ const CYCLORAMA := preload("res://scenery/cyclorama.gdshader")
 const UNDERTOW := preload("res://scenery/undertow.gdshader")
 const GOUACHE := preload("res://scenery/gouache.gdshader")
 const BREATH := preload("res://scenery/breath.gdshader")
+const SHAFTS := preload("res://scenery/shafts.gdshader")
+const LEAVES := preload("res://scenery/leaves.gdshader")
 const BG := "res://assets/paintings/backgrounds/%s.png"
 const Y := Vector3.UP
 const X := Vector3.RIGHT
@@ -31,6 +33,8 @@ const ROOMS := {
 	"canopy": ["canopy_eye", 0.337, "d8c5a4", "b2c6e7", "fff1c9", "596889", 0.014, 0.88],
 }
 
+static var _herbarium: Texture2D
+static var _relief: Texture2D
 var _room: String
 var _trim := Brush.new()
 var _trim_mesh: MeshInstance3D
@@ -38,7 +42,32 @@ var _queued := false
 var _rng := RandomNumberGenerator.new()
 
 
+## The PNGs are only referenced from code, so automatic 3D import detection
+## may leave them without mip levels. Build those once, not on every crossing.
+static func _mipped(path: String) -> Texture2D:
+	var source: Texture2D
+	var image: Image
+	if ResourceLoader.exists(path):
+		source = load(path) as Texture2D
+		image = source.get_image()
+	else:
+		# Permit a runtime-only preview of freshly generated maps.
+		image = Image.load_from_file(path)
+		if image != null and image.get_format() == Image.FORMAT_RGBA8:
+			image.fix_alpha_edges()
+	if image == null or image.is_empty() or image.has_mipmaps():
+		return source
+	if image.is_compressed() and image.decompress() != OK:
+		return source
+	if image.generate_mipmaps() != OK:
+		return source
+	return ImageTexture.create_from_image(image)
+
+
 func build(room: String, length: float, width: float, rise: float) -> void:
+	if not _herbarium:
+		_herbarium = _mipped("res://scenery/herbarium.png")
+		_relief = _mipped("res://scenery/relief.png")
 	_room = room
 	_rng.seed = room.hash()
 	var recipe: Array = ROOMS[room]
@@ -49,33 +78,40 @@ func build(room: String, length: float, width: float, rise: float) -> void:
 		sky_name = "canopy_roots"
 	var sky_oil := load(BG % sky_name) as Texture2D
 	var air := Color(recipe[2])
+	var key_angles := Vector3(-46, -129, 0)
+	if wet:
+		key_angles = Vector3(-53, 128, 0)
+	elif room in ["salt", "ribs", "ink"]:
+		key_angles = Vector3(-58, -152, 0)
+	elif room in ["bridge", "canopy", "nursery"]:
+		key_angles = Vector3(-38, -144, 0)
+	var sun := Basis.from_euler(key_angles * (PI/180.0)).z
 	var panorama := {
 		"plate": plate, "sky_oil": sky_oil, "air": air, "exposure": recipe[7],
 		"waterline": recipe[1], "tall": 1.0 if room == "nave" else 0.0, "canopy": room == "canopy",
+		"sun": sun, "sun_color": Color(recipe[4]),
 	}
-	_light(recipe, _paint(CYCLORAMA, panorama), length, rise)
+	_light(recipe, _paint(CYCLORAMA, panorama), length, rise, key_angles, wet)
+	_shafts(sun, Color(recipe[4]), length, rise, width)
 	var pool_mat := _paint(UNDERTOW, panorama.merged({
 		"deep": Color(recipe[5]),
 		"wash": load(BG % ("water_aviary" if wet else "mist_pool")),
-		"flooded": wet, "copper": room == "ink",
+		"flooded": wet, "copper": room == "ink", "ripples": _relief,
 	}))
 	var pool := PlaneMesh.new()
 	pool.size = Vector2(320.0, 320.0)
 	_show("Undertow", pool, pool_mat, false).position = Vector3(0, minf(rise, 0.0) - 6.3, -length * 0.5)
 
-	var pigment := _paint(GOUACHE, {"ground": plate, "wings": true, "channel": width * 0.5})
+	var pigment := _paint(GOUACHE, {"ground": plate, "wings": true, "channel": width * 0.5,
+		"relief": _relief, "weathered": true, "damp": wet})
 	var sparks := Brush.new()
+	var leaves := Brush.new()
 	for side: float in [-1.0, 1.0]:
 		var wing := Wings.new()
-		wing.grow(room, length, width * 0.5, rise, side, sparks)
+		wing.grow(room, length, width * 0.5, rise, side, sparks, leaves)
 		var shell := wing.bake()
 		var main := _show("East" if side > 0 else "West", shell, pigment)
 		main.scale.x = side
-		# A staggered second rank breaks the silhouette through the open bays.
-		if room not in ["canopy", "salt", "nursery"]:
-			var echo := _show("Afterimage", shell, pigment, false)
-			echo.scale = Vector3(side, 1.23, 1.08)
-			echo.position = Vector3(side * 10.0, -1.3, 5.8 * side)
 		if not wing.pools.is_empty():
 			var target_z := -length * (0.23 if side < 0.0 else 0.76)
 			var best: Vector3 = wing.pools[0]
@@ -84,13 +120,15 @@ func build(room: String, length: float, width: float, rise: float) -> void:
 					best = p
 			_candle(best * Vector3(side, 1, 1))
 
+	if not leaves.indices.is_empty():
+		_show("Crown", leaves.bake(), _paint(LEAVES, {"herbarium": _herbarium, "channel": width*0.5}))
 	var dust := Color("a0f7ec") if wet else Color("ffd89d")
 	for i in int(length * 1.4):
 		var z := _rng.randf_range(-length - 9, 8)
 		var p := Vector3(_rng.randf_range(-width, width), -z * rise / length + _rng.randf_range(-3, 10), z)
 		sparks.halo(p, _rng.randf_range(0.045, 0.15), dust, _rng.randf_range(0.12, 0.81))
 	_show("Pollen", sparks.bake(), _paint(BREATH, {}), false).extra_cull_margin = 3.0
-	_trim_mesh = _show("Selvedge", null, _paint(GOUACHE, {"ground": plate, "wings": false}), false)
+	_trim_mesh = _show("Selvedge", null, _paint(LEAVES, {"herbarium": _herbarium, "channel": 0.0}))
 
 
 func _paint(shader: Shader, params: Dictionary) -> ShaderMaterial:
@@ -112,54 +150,82 @@ func _show(label: String, mesh: Mesh, mat: Material, shadow := true) -> MeshInst
 	return node
 
 
-func _light(recipe: Array, sky_mat: ShaderMaterial, length: float, rise: float) -> void:
+func _shafts(sun: Vector3, hue: Color, length: float, rise: float, width: float) -> void:
+	var beams := Brush.new()
+	var strength := 0.063
+	if _room in ["canopy", "nursery", "bridge"]:
+		strength = 0.037
+	elif _room in ["salt", "ink", "ribs"]:
+		strength = 0.047
+	var z := -_rng.randf_range(6.0, 10.0)
+	while z > -length - 5.0:
+		var foot := Vector3(_rng.randf_range(-0.33, 0.33)*width, -z*rise/length-2.6, z)
+		var span := _rng.randf_range(17.5, 23.0)
+		var center := foot + sun * span*0.5
+		beams.halo(center, _rng.randf_range(2.4, 4.3), hue, span)
+		beams.halo(center + X*_rng.randf_range(1.3, 2.4) - Z*0.57, _rng.randf_range(0.49, 1.2), hue, span)
+		z -= _rng.randf_range(13.7, 21.0)
+	var mat := _paint(SHAFTS, {"axis": sun, "cloud": _relief, "density": strength})
+	_show("Clerestory", beams.bake(), mat, false).extra_cull_margin = 14.0
+
+
+func _light(recipe: Array, sky_mat: ShaderMaterial, length: float, rise: float,
+		key_angles: Vector3, wet: bool) -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(recipe[3])
-	env.ambient_light_energy = 0.57
+	env.ambient_light_energy = 0.49 if _room in ["canopy", "nursery"] else 0.43
 	env.ambient_light_sky_contribution = 0.0
 	env.fog_enabled = true
 	env.fog_light_color = Color(recipe[2])
-	env.fog_light_energy = 0.78 if _room in ["canopy","nursery"] else 0.55
+	env.fog_light_energy = 0.67 if _room in ["canopy","nursery"] else 0.48
+	env.fog_sun_scatter = 0.12
 	env.fog_density = recipe[6]
 	env.fog_sky_affect = 0.0
-	env.fog_height = minf(0.0, rise) - 3.0
-	env.fog_height_density = 0.15
+	env.fog_height = minf(0.0, rise) - 2.1
+	env.fog_height_density = 0.19
 	env.glow_enabled = false
-	env.glow_intensity = 0.52
-	env.glow_strength = 0.83
-	env.glow_hdr_threshold = 1.08
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
-	env.tonemap_white = 3.5
+	env.tonemap_exposure = 1.02
+	env.tonemap_white = 3.8
 	env.ssao_enabled = true
-	env.ssao_radius = 0.8
-	env.ssao_intensity = 1.4
+	env.ssao_radius = 0.69
+	env.ssao_intensity = 1.95
+	env.ssao_detail = 0.64
+	env.ssao_light_affect = 0.23
+	# Only the four flooded galleries pay for screen-space reflections.
+	# The viewport owns MSAA and internal resolution at both quality levels.
+	env.ssr_enabled = wet
+	if wet:
+		env.ssr_max_steps = 28
+		env.ssr_depth_tolerance = 0.32
 	world.environment = env
 	add_child(world)
 
 	var key := DirectionalLight3D.new()
 	key.name = "Skylight"
 	key.light_color = Color(recipe[4])
-	key.light_energy = 1.14 if _room == "canopy" else 0.89
+	key.light_energy = 1.29 if _room == "canopy" else 1.18
 	key.shadow_enabled = true
-	key.shadow_opacity = 0.82
-	key.directional_shadow_max_distance = 32.0
+	key.shadow_opacity = 0.89
+	key.directional_shadow_max_distance = 35.0
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	key.directional_shadow_blend_splits = true
-	key.light_angular_distance = 0.7
-	key.rotation_degrees = Vector3(-51, -142, 0)
+	key.light_angular_distance = 0.84
+	key.rotation_degrees = key_angles
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.name = "Reflected indigo"
-	fill.light_color = Color("aab6ff")
-	fill.light_energy = 0.26
-	fill.rotation_degrees = Vector3(-28, 27, 0)
+	fill.light_color = Color(recipe[3]).lerp(Color("b9caff"), 0.47)
+	fill.light_energy = 0.22
+	fill.rotation_degrees = Vector3(-22, key_angles.y + 166, 0)
 	add_child(fill)
 	if _room in ["salt", "ribs", "ink", "conservatory"]:
 		var spot := SpotLight3D.new()
@@ -186,19 +252,24 @@ func _candle(p: Vector3) -> void:
 	add_child(lamp)
 
 
-## Only the lateral hems. Leave the entire takeoff/landing end of each floor
-## free; a short blade may wave, but no silhouette here can read as a step.
+## Only the lateral hems. Keep the landing lips and central lane readable.
 func dress(center: Vector3, size: Vector2) -> void:
-	if minf(size.x, size.y) < 0.72:
+	if size.x < 0.72 or size.y < 1.24:
 		return
-	if _room in ["descent","glade","pear","tombs"] and size.x >= 6.0:
-		_meadow(center, size)
-	var tint := Color("91a889")
+	var orchard := _room in ["descent","glade","pear","tombs"]
+	var indoor := _room in ["ink", "nursery", "salt", "ribs"]
+	var tint := Color("81ac8b")
 	var petal := Color("ffe1ae")
 	match _room:
+		"glade", "descent":
+			tint = Color("74a793")
+			petal = Color("f5bdd9")
+		"pear", "tombs":
+			tint = Color("869caa")
+			petal = Color("ffcfe3")
 		"weir", "nave", "loft", "choir":
-			tint = Color("488b86")
-			petal = Color("91e7d8")
+			tint = Color("57ac9a")
+			petal = Color("a3ffea")
 		"ink":
 			tint = Color("646491")
 			petal = Color("da824d")
@@ -208,26 +279,28 @@ func dress(center: Vector3, size: Vector2) -> void:
 		"nursery", "canopy":
 			tint = Color("96a6c3")
 			petal = Color("fff1bd")
+	var margin := size.x * 0.5
+	var lush := orchard and size.x >= 6.0 and size.y > 2.6
+	var depth := minf(3.6, margin - 1.9) if lush else minf(0.32, margin*0.32)
+	var count := maxi(1, int(size.y*(depth*0.76 + (0.48 if indoor else 1.03))))
 	for side: float in [-1.0, 1.0]:
-		for i in maxi(1, int(size.y * 1.8)):
-			var edge := size.x * 0.5 - _rng.randf_range(0.042, 0.16)
-			var p := center + X * side * edge + Z * (size.y - 0.68) * _rng.randf_range(-0.5, 0.5)
-			if _room in ["ink", "nursery", "salt", "ribs"]:
-				for j in 3:
-					var q := p + Z * _rng.randf_range(-0.16, 0.16) + Y * 0.012
-					var line := Vector3(side * 0.06, _rng.randf_range(0.013, 0.074), 0.11)
-					_trim.blade(q, line, X * 0.036, petal if j == 1 else tint, 0.07, 0.0)
+		for i in count:
+			var z := (size.y - (2.15 if lush else 1.16)) * _rng.randf_range(-0.5, 0.5)
+			var patch := 0.5 + 0.3*sin((z+center.z)*0.93 + side) + 0.2*cos(z*2.1 - side)
+			if _rng.randf() > patch + 0.32:
 				continue
-			for j in 6:
-				var root := p + Z * _rng.randf_range(-0.16, 0.16) - Y * 0.015
-				var stem := Vector3(side * _rng.randf_range(-0.08, 0.17), _rng.randf_range(0.08, 0.28), _rng.randf_range(-0.12, 0.12))
-				_trim.blade(root, stem, (Z if j % 2 else X) * 0.02, tint.lerp(petal, _rng.randf() * 0.53), 0.07, 0.24)
-			if _rng.randf() < 0.34:
-				var head := p + Y * 0.18
-				_trim.wire([p, head], 0.008, tint, 0.0, 3)
-				for j in 5:
-					var radial := X.rotated(Y, j * TAU / 5.0)
-					_trim.blade(head, radial * 0.073 + Y * 0.052, radial.cross(Y) * 0.036, petal, 0.27, 0.06)
+			var inset := depth * pow(_rng.randf(), 1.6) * (0.35 + patch*0.65)
+			var p := center + Vector3(side*(margin-0.072-inset), -0.007, z)
+			if indoor:
+				# Fallen petals rather than a clipped hedge along the stage.
+				for j in 3:
+					var radial := X.rotated(Y, _rng.randf()*TAU)
+					_trim.frond(p + Y*0.021, radial*0.16, radial.cross(Y)*0.052,
+						tint if j else petal, 2, 0.018, 0.005)
+				continue
+			var h := _rng.randf_range(0.36, 0.84) if lush else _rng.randf_range(0.14, 0.35)
+			h *= (0.76+patch*0.46) * (1.0-0.53*inset/depth)
+			_rosette(p, h, tint, petal)
 	if not _queued:
 		_queued = true
 		_finish_trim.call_deferred()
@@ -238,27 +311,17 @@ func _finish_trim() -> void:
 	if is_instance_valid(_trim_mesh):
 		_trim_mesh.mesh = _trim.bake()
 
-func _meadow(center: Vector3, size:Vector2) -> void:
-	# Loose islands of silkgrass encroach from the sides. Keep a dark lane
-	# down the middle and the final metre at each lip clear for judging leaps.
-	var margin := size.x*0.5
-	for side:float in [-1.0,1.0]:
-		for i in int(size.y*margin*1.1):
-			var z := _rng.randf_range(-0.5,0.5)*maxf(0,size.y-2.0)
-			var lane := clampf(2.2+sin(z*0.57+side)*1.1,1.2,margin*.76)
-			var x := lerpf(lane,margin-.22,sqrt(_rng.randf()))
-			var at := center+Vector3(side*x,-.012,z)
-			var h := _rng.randf_range(.22,.85)*smoothstep(0.0,margin,x)
-			var hue := Color("50456d").lerp(Color("94b588"),_rng.randf())
-			for j in 15:
-				var radial := X.rotated(Y,_rng.randf()*TAU)
-				var root := at+radial*_rng.randf_range(0,.32)
-				var stem := (Y*_rng.randf_range(.4,1.12)+radial*.56)*h
-				var width := radial.cross(Y)*_rng.randf_range(.022,.069)
-				_trim.blade(root,stem,width,hue.lerp(Color("e5cbe6"),_rng.randf()*.55),.033,.43)
-			if _rng.randf()<.25:
-				var tip := at + Y*h*1.32
-				_trim.wire([at,tip],.009,hue,0,3)
-				for j in 5:
-					var petal := X.rotated(Y,j*TAU/5.0)
-					_trim.blade(tip,petal*.1+Y*.052,petal.cross(Y)*.05,Color("e0adc8"),.22,.05)
+func _rosette(p: Vector3, h: float, tint: Color, petal: Color) -> void:
+	var a := _rng.randf()*TAU
+	var cell := 0 if _rng.randf() < 0.6 else 2
+	var shade := tint.lerp(Color("58507c"), _rng.randf()*0.52)
+	for j in 7:
+		var spoke := X.rotated(Y, a+j*2.4)
+		var spread := 1.0-j*0.12
+		var stem := (spoke*spread + Y*(0.12+j*0.124))*h*_rng.randf_range(0.6, 1.0)
+		var hue := shade.lerp(tint.lightened(0.27), j*0.124)
+		var half_width := h*_rng.randf_range(0.19, 0.36)
+		_trim.frond(p, stem, spoke.cross(Y)*half_width, hue, cell, h*0.18*spread, h*0.09)
+	if _rng.randf() < 0.32:
+		var axis := X.rotated(Y, a)
+		_trim.frond(p, (Y + axis*0.32)*h*1.2, axis.cross(Y)*h*0.47, petal, 3, 0.0, h*0.14)

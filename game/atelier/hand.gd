@@ -10,6 +10,8 @@ const PANE = 4
 const PAINT = 5
 const GROUND = 6
 const PLATE = 7
+const SOIL = 8
+const CLIFF = 9
 const BRASS = Color("bf834b")
 const GOLD = Color("f0c27a")
 const BARK = Color("513340")
@@ -48,21 +50,28 @@ func tint(c: Color, variation := 0.09) -> Color:
 	return Color(c.r * light, c.g * light, c.b * light)
 
 
-func tri(a: Vector3, b: Vector3, c: Vector3, paint: Color, finish := MATTE, heat := 0.0) -> void:
+func tri(a: Vector3, b: Vector3, c: Vector3, paint: Color, finish := MATTE, heat := 0.0,
+		na := Vector3.ZERO, nb := Vector3.ZERO, nc := Vector3.ZERO) -> void:
 	var n := (c - a).cross(b - a)
 	if n.length_squared() < 1e-20:
 		return
-	n = n.normalized()
+	if na == Vector3.ZERO:
+		na = n.normalized()
+		nb = na
+		nc = na
 	vertices.append(a)
 	vertices.append(b)
 	vertices.append(c)
+	normals.append(na)
+	normals.append(nb)
+	normals.append(nc)
 	cuts.append(Vector2.ZERO)
 	cuts.append(Vector2.RIGHT)
 	cuts.append(Vector2.DOWN)
+	var coating := Vector2(finish, heat)
 	for i in 3:
-		normals.append(n)
 		colors.append(paint)
-		finishes.append(Vector2(finish, heat))
+		finishes.append(coating)
 
 
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, finish := MATTE, heat := 0.0) -> void:
@@ -78,6 +87,17 @@ func sew(a: PackedVector3Array, b: PackedVector3Array, paint: Color, finish := M
 		quad(a[i-1], a[i], b[i], b[i-1], tint(paint, 0.055), finish, heat)
 
 
+# Share the lighting across a strip, but not the vertices: the memory pass
+# needs independent barycentrics and a hidden-diagonal bit for each triangle.
+func smooth_strip(a: PackedVector3Array, b: PackedVector3Array,
+		na: PackedVector3Array, nb: PackedVector3Array, paint: Color, finish: int, heat: float) -> void:
+	for i in a.size():
+		paint.a = 0.0
+		tri(a[i-1],a[i],b[i],paint,finish,heat,na[i-1],na[i],nb[i])
+		paint.a = 0.5
+		tri(a[i-1],b[i],b[i-1],paint,finish,heat,na[i-1],nb[i],nb[i-1])
+
+
 func circle(p: Vector3, u: Vector3, v: Vector3, sides: int, offset := 0.0) -> PackedVector3Array:
 	var row := PackedVector3Array()
 	for i in sides:
@@ -91,24 +111,50 @@ func circle(p: Vector3, u: Vector3, v: Vector3, sides: int, offset := 0.0) -> Pa
 func turn(p: Vector3, profile: Array, paint: Color, finish := MATTE, heat := 0.0,
 		sides := 24, axis := Y, stretch := 1.0) -> void:
 	var u := X if absf(axis.x) < 0.01 else axis.cross(Y).normalized()
-	var v := u.cross(axis).normalized() * stretch
+	var v := u.cross(axis).normalized()
+	var unit := circle(Vector3.ZERO, u, v, sides)
 	var prev := PackedVector3Array()
-	for point: Vector2 in profile:
-		var row := circle(p + axis * point.x, u * point.y, v * point.y, sides)
-		if not prev.is_empty():
-			sew(prev, row, paint, finish, heat)
+	var prev_n := PackedVector3Array()
+	for j in profile.size():
+		var point: Vector2 = profile[j]
+		var before: Vector2 = profile[maxi(0,j-1)]
+		var after: Vector2 = profile[mini(profile.size()-1,j+1)]
+		var slope := (after-point).normalized() + (point-before).normalized()
+		if point.y == 0.0:
+			slope = Vector2(0,1 if after.y > before.y else -1)
+		var row := PackedVector3Array()
+		var row_n := PackedVector3Array()
+		var center := p + axis*point.x
+		for d: Vector3 in unit:
+			var along_v := v*d.dot(v)
+			row.append(center + (d + along_v*(stretch-1.0))*point.y)
+			row_n.append(((d + along_v*(1.0/stretch-1.0))*slope.x - axis*slope.y).normalized())
+		if j:
+			smooth_strip(prev,row,prev_n,row_n,paint,finish,heat)
 		prev = row
+		prev_n = row_n
 
 
 func bead(p: Vector3, radius: Vector3, paint: Color, finish := MATTE, heat := 0.0, sides := 10) -> void:
 	var rows := maxi(3, sides >> 1)
+	var unit := circle(Vector3.ZERO,X,Z,sides)
+	var inverse := Vector3.ONE/radius.abs().max(Vector3.ONE*0.000001)
 	var prev := PackedVector3Array()
+	var prev_n := PackedVector3Array()
 	for j in rows + 1:
 		var a := PI * j / rows
-		var row := circle(p - Y * radius.y * cos(a), X * radius.x * sin(a), Z * radius.z * sin(a), sides)
+		var row := PackedVector3Array()
+		var row_n := PackedVector3Array()
+		var wide := sin(a)
+		var lift := -Y*cos(a)
+		for d: Vector3 in unit:
+			var q := lift + d*wide
+			row.append(p + q*radius)
+			row_n.append((q*inverse).normalized())
 		if j:
-			sew(prev, row, paint, finish, heat)
+			smooth_strip(prev,row,prev_n,row_n,paint,finish,heat)
 		prev = row
+		prev_n = row_n
 
 
 # Parallel-transport the section so braided roots don't flip on verticals.
@@ -117,6 +163,8 @@ func cord(path: PackedVector3Array, r0: float, r1: float, paint: Color,
 	var count := path.size()
 	var old := PackedVector3Array()
 	var first := PackedVector3Array()
+	var old_n := PackedVector3Array()
+	var first_n := PackedVector3Array()
 	var u := X
 	for i in count:
 		var before := path[i-1] if i > 0 or loop else path[0]
@@ -124,21 +172,26 @@ func cord(path: PackedVector3Array, r0: float, r1: float, paint: Color,
 		var tangent := (after - before).normalized()
 		if absf(tangent.dot(u)) > 0.99:
 			u = Z if absf(tangent.z) < 0.9 else Y
-		var v := tangent.cross(u).normalized()
-		u = v.cross(tangent)
+		var v := u.cross(tangent).normalized()
+		u = tangent.cross(v)
 		var r := lerpf(r0, r1, float(i) / (count-1))
-		var row := circle(path[i], u*r, v*r, sides)
+		var row_n := circle(Vector3.ZERO,u,v,sides)
+		var row := PackedVector3Array()
+		for n: Vector3 in row_n:
+			row.append(path[i]+n*r)
 		if i:
-			sew(old, row, paint, finish, heat)
+			smooth_strip(old,row,old_n,row_n,paint,finish,heat)
 		else:
 			first = row
+			first_n = row_n
 		old = row
+		old_n = row_n
 	if loop:
-		sew(old, first, paint, finish, heat)
+		smooth_strip(old,first,old_n,first_n,paint,finish,heat)
 	else:
 		for j in sides:
-			tri(path[0], first[j-1], first[j], paint, finish, heat)
-			tri(path[-1], old[j], old[j-1], paint, finish, heat)
+			tri(path[0], first[j], first[j-1], paint, finish, heat)
+			tri(path[-1], old[j-1], old[j], paint, finish, heat)
 
 
 func hoop(p: Vector3, u: Vector3, v: Vector3, r: float, paint: Color,

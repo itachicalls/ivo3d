@@ -24,17 +24,22 @@ class Leg:
 			flight: float, rise: float, lead: float) -> float:
 		# Constant backwards velocity in stance cancels forward ground speed.
 		# At a run the contact time shortens and both feet leave the ground.
-		var reach := minf(step * 0.52, 0.337)
+		var reach := minf(step * 0.54, 0.337)
 		var stance := reach / step
 		var planted := minf(cycle / stance, 1.0)
 		var swing := maxf(0.0, (cycle - stance) / (1.0 - stance))
 		var lift := pow(maxf(0.0, sin(PI * swing)), 1.0 + 0.7 * run)
+		# Match ground velocity at both ends of swing. The toe trails the
+		# hip briefly after push-off, then the heel sweeps back into contact.
 		var travel := 2.0 * (planted - smoothstep(0.0, 1.0, swing)) - 1.0
+		travel += 2.0 * minf((1.0 - stance) / stance, 1.55) * swing * (1.0 - swing) * (1.0 - 2.0 * swing)
 		var heel := (1.0 - smoothstep(0.0, 0.29, planted)) + smoothstep(0.78, 1.0, swing)
 		var toe := smoothstep(0.62, 1.0, planted) * (1.0 - smoothstep(0.12, 0.73, swing))
 		pitch = weight * (heel * 0.13 - toe * (0.31 + 0.46 * run))
 		pitch = lerpf(pitch, -0.32 + lead * 0.25 - rise * 0.09, flight)
 		ankle.x = lerpf(reach * travel * weight, -lead * 0.205 - 0.07 * rise, flight)
+		# Roll around heel and toe instead of rotating the sole through the floor.
+		ankle.x += (0.071 if pitch > 0.0 else -0.192) * (1.0 - cos(pitch)) + 0.09 * sin(pitch)
 		ankle.y = 0.09 * cos(pitch) + maxf(0.071 * sin(pitch), -0.192 * sin(pitch))
 		ankle.y += weight * (1.0 - flight) * lift * (0.082 + run * 0.142)
 		ankle.y += flight * (0.115 + 0.07 * lead + 0.045 * rise)
@@ -55,23 +60,36 @@ class Leg:
 class Arm:
 	var sleeve: Node3D
 	var bracer: Node3D
+	var wrist: MeshInstance3D
 
 	func _init(root: Node3D, side: String) -> void:
 		sleeve = root.find_child("Sleeve" + side, true, false) as Node3D
 		bracer = sleeve.find_child("Bracer" + side, true, false) as Node3D
+		wrist = bracer.find_child("Hand" + side, true, false) as MeshInstance3D
 
-	func bend(upper: float, spread: float, fore: float, splay: float) -> Basis:
+	func bend(upper: float, spread: float, fore: float, splay: float,
+			flex: float, roll: float, carrying := false) -> Basis:
 		# Angles relative to the chest so the hand can lead the elbow.
-		var hand := Basis(Vector3.RIGHT, fore) * Basis(Vector3.BACK, splay)
+		var forearm := Basis(Vector3.RIGHT, fore) * Basis(Vector3.BACK, splay)
 		sleeve.basis = Basis(Vector3.RIGHT, upper) * Basis(Vector3.BACK, spread)
-		bracer.basis = sleeve.basis.transposed() * hand
+		bracer.basis = sleeve.basis.transposed() * forearm
+		var hand := forearm * Basis(Vector3.UP, roll) * Basis(Vector3.RIGHT, flex)
+		if carrying:
+			# Keep the bar across the palm even as the elbow opens laterally.
+			var heading := atan2(-sin(splay), maxf(0.28, sin(fore) * cos(splay)))
+			hand = Basis(Vector3.UP, heading + roll) * Basis(Vector3.RIGHT, fore + flex)
+		wrist.basis = forearm.transposed() * hand
 		return hand
 
 
 var _torso: Node3D
 var _head: Node3D
 var _silk: MeshInstance3D
-var _chain: Node3D
+var _chain: MeshInstance3D
+var _grip: Vector3
+var _opened := false
+var _fade_materials: Array[BaseMaterial3D] = []
+var _opacity := 1.0
 var _glass: MeshInstance3D
 var _wick: MeshInstance3D
 var _left: Leg
@@ -111,7 +129,8 @@ func _ready() -> void:
 	_torso = model.find_child("Torso", true, false) as Node3D
 	_head = model.find_child("Bonnet", true, false) as Node3D
 	_silk = model.find_child("Silk", true, false) as MeshInstance3D
-	_chain = model.find_child("Chain", true, false) as Node3D
+	_chain = model.find_child("Chain", true, false) as MeshInstance3D
+	_grip = _chain.position
 	_glass = model.find_child("Glass", true, false) as MeshInstance3D
 	_wick = model.find_child("Wick", true, false) as MeshInstance3D
 	_left = Leg.new(model, "L")
@@ -124,6 +143,26 @@ func _ready() -> void:
 	_cloth.set_shader_parameter("dye", paint.albedo_texture)
 	_silk.material_override = _cloth
 	_silk.extra_cull_margin = 0.8
+	var finishes := {}
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if part == _silk or part == _chain or part == _glass or part == _wick:
+			continue
+		for slot in part.mesh.get_surface_count():
+			var base := part.get_active_material(slot) as BaseMaterial3D
+			if not base or not base.albedo_texture or base.metallic > 0.1:
+				continue
+			var kind := 1
+			if base.resource_name == "Kidskin" or part == _carrying.wrist or part == _free.wrist:
+				kind = 2
+			elif base.resource_name == "Porcelain" or base.roughness < 0.3:
+				kind = 3
+			if not finishes.has(kind):
+				var finish := ShaderMaterial.new()
+				finish.shader = SILK_SHADER
+				finish.set_shader_parameter("dye", paint.albedo_texture)
+				finish.set_shader_parameter("surface_kind", kind)
+				finishes[kind] = finish
+			part.set_surface_override_material(slot, finishes[kind])
 	_bubble.shader = GLASS_SHADER
 	for surface in _glass.mesh.get_surface_count():
 		var mat := _glass.get_active_material(surface) as BaseMaterial3D
@@ -135,6 +174,14 @@ func _ready() -> void:
 	_ember.emission_enabled = true
 	_ember.emission = Color("ffac42")
 	_wick.material_override = _ember
+	_fade_materials.append(_ember)
+	for piece: MeshInstance3D in [_chain, _glass]:
+		for slot in piece.mesh.get_surface_count():
+			var surface := piece.get_active_material(slot) as BaseMaterial3D
+			if surface:
+				var local := surface.duplicate() as BaseMaterial3D
+				piece.set_surface_override_material(slot, local)
+				_fade_materials.append(local)
 	_pool = OmniLight3D.new()
 	_pool.light_color = Color("ffb268")
 	_pool.omni_attenuation = 0.82
@@ -154,8 +201,80 @@ func lamp_position() -> Vector3:
 	return _glass.global_position
 
 
+func hand_position(right: bool) -> Vector3:
+	# Centre of the palm, independent of the lamp even after release.
+	return _carrying.wrist.to_global(_grip) if right else _free.wrist.to_global(Vector3(0.0, -0.069, 0.0))
+
+
+func _hang(hand: Basis, arc: float, offset := Vector3.ZERO) -> void:
+	# Solve gravity in portrait space. Only rotate around the grip's X axis;
+	# parenting the lamp to a yawed shot must not alter the swing or beam.
+	var palm := _torso.basis * hand
+	var down := palm.transposed() * Vector3.DOWN
+	_chain.basis = Basis(Vector3.RIGHT, atan2(-down.z, -down.y) + arc)
+	_chain.position = _grip + palm.transposed() * offset
+	_beam.basis = (palm * _chain.basis).transposed() * Basis(Vector3.RIGHT, -0.058)
+
+
+func _release(open: float, opacity: float) -> void:
+	_opened = open > 0.0
+	_carrying.wrist.set_blend_shape_value(0, open)
+	if is_equal_approx(opacity, _opacity):
+		return
+	_opacity = opacity
+	_chain.visible = opacity > 0.001
+	_bubble.set_shader_parameter("opacity", opacity)
+	for mat in _fade_materials:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if opacity < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+		mat.albedo_color.a = opacity
+
+
+func perform(dt: float, gesture: String, amount: float) -> void:
+	# Standalone, scrub-friendly cinema track. Amount controls the action
+	# directly, while dt drives breathing, flame, and loose cloth only.
+	dt = clampf(dt, 0.0, 0.05)
+	_clock += dt
+	var t := clampf(amount, 0.0, 1.0)
+	var ease_in := smoothstep(0.0, 1.0, t)
+	var offer := ease_in if gesture == "offer" else 0.0
+	var reach := ease_in if gesture == "receive" else 0.0
+	var bow := ease_in if gesture == "mourn" else 0.0
+	var release := t if gesture == "release" else 0.0
+	var lift := smoothstep(0.39, 1.0, release)
+	offer += smoothstep(0.0, 0.34, release) * (1.0 - 0.39 * lift)
+	var breath := sin(_clock * 2.08 + 0.23 * sin(_clock * 0.8))
+	var drift := sin(_clock * 1.49 - 0.41)
+	var height := HIP - 0.005 + 0.003 * breath - 0.036 * bow - 0.014 * reach
+	_left.target(0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0)
+	_right.target(0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0)
+	var knees := Vector2(_left.solve(height), _right.solve(height))
+	var lean := -0.012 * breath - 0.29 * bow - 0.083 * reach + 0.058 * offer
+	var twist := 0.15 * offer - 0.23 * reach
+	_torso.position.y = height
+	_torso.rotation = Vector3(lean, twist, 0.018 * offer - 0.031 * reach)
+	_head.rotation = Vector3(0.021 * breath - 0.28 * bow - 0.13 * reach - 0.08 * offer + 0.41 * lift,
+			-0.73 * twist + 0.041 * drift, -0.048 * offer + 0.053 * bow)
+	_silk.rotation = Vector3(-0.8 * lean, -0.5 * twist, -0.42 * _torso.rotation.z)
+	_cloth.set_shader_parameter("wind", Vector4(_clock, 0.0, 0.13 * lift, -0.17 * twist))
+	_cloth.set_shader_parameter("fold", Vector4(knees.x, knees.y, 0.0, 0.0))
+	_free.bend(-0.17 + 1.48 * reach + 0.18 * bow + 0.022 * drift,
+			-0.47 + 0.23 * reach, 0.48 + 1.34 * reach + 0.025 * breath + 0.12 * bow,
+			-0.24 + 0.51 * reach, -0.075 + 0.21 * reach + 0.017 * drift, 0.13 + 1.26 * reach)
+	var hand := _carrying.bend(0.17 + 1.39 * offer - 0.13 * bow,
+			0.71 - 0.42 * offer + 0.04 * reach, 1.24 + 0.98 * offer - 0.27 * bow + 0.033 * breath,
+			0.46 - 0.56 * offer, 0.14 - 0.32 * offer + 0.025 * drift, 0.035 * drift, true)
+	var clear := smoothstep(0.33, 0.55, release)
+	_swing = 0.034 * drift - 0.09 * sin(PI * offer)
+	_open = offer * 0.73
+	_hang(hand, _swing, Vector3(0.04 * lift, 0.98 * lift - 0.052 * sin(PI * clear), -0.32 * clear))
+	_release(smoothstep(0.27, 0.46, release), 1.0 - smoothstep(0.62, 1.0, release))
+	_illuminate(1.0, 0.0)
+
+
 func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: bool,
 		guarding: bool, strike: float, soot: float) -> void:
+	if _opened:
+		_release(0.0, 1.0)
 	var reset := delta <= 0.0
 	var dt := clampf(delta, 0.0, 0.05)
 	var blend := 1.0 if reset else 1.0 - exp(-19.0 * dt)
@@ -201,6 +320,8 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var u := 1.0 - clampf(strike, 0.0, 1.0)
 	var windup := smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.16, 0.39, u))
 	var cut := smoothstep(0.17, 0.46, u) * (1.0 - smoothstep(0.61, 1.0, u))
+	var follow := smoothstep(0.39, 0.62, u) * (1.0 - smoothstep(0.62, 1.0, u))
+	var recoil := smoothstep(0.59, 0.78, u) * (1.0 - smoothstep(0.78, 1.0, u))
 	var power := 1.22 if _combo == 2 else 1.0
 	var under := -1.0 if _combo == 1 else 1.0
 
@@ -225,35 +346,37 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	_cloth.set_shader_parameter("wind", Vector4(_clock, _trail, _air * (0.7 - 0.3 * rise) + settle * 0.35, _sway - twist))
 	_cloth.set_shader_parameter("fold", Vector4(knee_l, knee_r, _ward, beat))
 
-	var free_swing := -beat * (0.42 + 0.46 * run)
-	_free.bend(-0.21 + free_swing + 1.09 * _ward - 0.56 * cut,
-			-0.36 - 0.58 * _air - 0.29 * _ward, 0.46 + free_swing + 0.42 * run + 1.45 * _ward,
-			-0.12 + 1.07 * _ward - 0.35 * _air)
+	var lag := cos(TAU * _cycle - 0.39) * _walk * (1.0 - _air)
+	var free_swing := (1.0 - _ward) * (0.41 + 0.39 * run)
+	_free.bend(-0.17 - beat * free_swing + 1.09 * _ward - 0.48 * cut + 0.035 * breath,
+			-0.47 - 0.48 * _air - 0.21 * _ward, 0.48 - lag * free_swing + 0.46 * run + 1.45 * _ward
+			+ 0.17 * settle - 0.32 * follow, -0.24 + 1.02 * _ward - 0.35 * _air,
+			-0.07 - 0.12 * lag + 0.21 * _ward + 0.038 * breath, 0.13 + 0.38 * _ward + 0.12 * lag)
 	var carry := (1.0 - _open) * (1.0 - cut)
 	var counter := beat * carry
-	var hand := _carrying.bend(0.17 + counter * 0.27 + 1.21 * _open + 0.29 * _ward
-			- 0.54 * windup + 1.36 * cut, 0.74 - 0.29 * _open + 0.32 * windup - 0.51 * cut,
-			1.24 + counter * 0.19 + 0.055 * breath + 0.87 * _open + 0.19 * _air
-			+ 0.22 * _ward + under * (0.62 * windup - 0.28 * cut) + 0.27 * cut,
-			0.48 - 0.28 * _open + 0.24 * windup - 0.74 * cut)
+	var aim := _open * (1.0 - cut) * (1.0 - windup)
+	var hand := _carrying.bend(0.17 + counter * 0.27 + 1.21 * aim + 0.29 * _ward
+			- 0.54 * windup + 1.24 * cut - 0.18 * recoil, 0.71 - 0.29 * aim + 0.32 * windup - 0.46 * cut,
+			1.24 + lag * carry * 0.19 + 0.045 * breath + 0.87 * aim + 0.19 * _air
+			+ 0.22 * _ward + under * (0.49 * windup - 0.18 * cut) + 0.48 * cut - 0.19 * settle,
+			0.46 - 0.28 * aim + 0.19 * windup - 0.54 * cut - 0.17 * follow,
+			0.14 - 0.24 * aim - 0.21 * follow + 0.13 * recoil + 0.047 * lag, 0.08 * windup, true)
 	# A damped pendulum driven by changes of pace and the wrist, not world yaw.
 	_swing_rate -= clampf((speed - _prev_speed) * 0.45, -1.8, 1.8)
 	_prev_speed = speed
 	var rest := 0.045 * sin(_clock * 1.87) - 0.21 * pace - 0.14 * rise * _air + 0.14 * counter
 	_swing_rate += ((rest - _swing) * 83.0 - _swing_rate * 8.1) * dt
 	_swing = clampf(_swing + _swing_rate * dt, -0.55, 0.55)
-	var arc := carry * _swing + 0.28 * _open - 0.75 * windup + power * (1.44 - under * 0.41) * cut
-	var hang := Basis(Vector3.UP, 0.37 * cut) * Basis(Vector3.RIGHT, arc)
-	hang *= Basis(Vector3.BACK, 0.115 + 0.06 * beat + 0.15 * _air)
-	_chain.basis = (_torso.basis * hand).transposed() * hang
-	_beam.basis = hang.transposed() * Basis(Vector3.RIGHT, -0.058)
+	var arc := carry * _swing + 0.28 * aim - 0.61 * windup
+	arc += power * (1.29 - under * 0.33) * (0.71 * cut + 0.29 * follow) - 0.23 * recoil
+	_hang(hand, arc)
 	_illuminate(clampf(soot, 0.0, 1.0), cut)
 
 
 func _illuminate(fuel: float, cut: float) -> void:
 	var flicker := 1.0 + 0.046 * sin(13.71 * _clock) + 0.031 * sin(7.13 * _clock)
 	var flare := 4.0 * _open * (1.0 - _open)
-	var light := (0.31 + 0.69 * fuel) * flicker * (1.0 + 0.53 * _open + 0.33 * flare + 0.62 * cut)
+	var light := (0.31 + 0.69 * fuel) * flicker * (1.0 + 0.53 * _open + 0.33 * flare + 0.62 * cut) * _opacity
 	_wick.scale = Vector3(1.0, (0.72 + 0.29 * fuel + 0.085 * _open) * flicker, 1.0)
 	_wick.rotation = Vector3(-0.14 * _swing, _clock * 1.51, 0.07 * sin(_clock * 4.23))
 	_ember.emission_energy_multiplier = 3.7 * light

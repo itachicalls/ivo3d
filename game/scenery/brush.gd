@@ -13,6 +13,8 @@ var corners := PackedVector2Array()
 
 
 func bake() -> ArrayMesh:
+	if indices.is_empty():
+		return null
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -74,20 +76,46 @@ func block(center: Vector3, size: Vector3, color: Color, glow := 0.0, tilt := 0.
 
 func blade(base: Vector3, reach: Vector3, width: Vector3, color: Color,
 		glow := 0.0, wind := 0.5) -> void:
-	var start := vertices.size()
+	# Small solid petals, metal inlays and the foreground grafts. Ease the
+	# profile around a curved spine instead of folding four planar diamonds.
 	var ridge := width.cross(reach).normalized()
-	var mid := base + reach * 0.43
-	var tip := base + reach
-	var fold := mid + ridge * width.length() * 0.58
-	for p: Vector3 in [base, mid - width, tip, mid + width, fold]:
-		vertices.append(p)
-		normals.append((ridge + (p - mid).normalized() * 0.45).normalized())
-		pigments.append(color.lightened(0.11) if p == fold else color)
-		finish.append(Vector2(glow, wind if p == tip else (0.0 if p == base else wind * 0.4)))
-	for j in 4:
-		indices.append(start + j)
-		indices.append(start + (j + 1) % 4)
-		indices.append(start + 4)
+	var across := width.normalized()
+	var axis := reach.normalized()
+	for t: float in [0.0, 0.29, 0.64, 0.87, 1.0]:
+		var arc := sin(PI * t)
+		var p := base + reach*t + ridge * width.length() * arc * 0.46
+		var spread := width * (0.036 + 0.94 * pow(maxf(arc, 0.0), 0.64))
+		var i := vertices.size()
+		for side: float in [-1.0, 1.0]:
+			vertices.append(p + spread*side)
+			normals.append((ridge + across*side*0.57 + axis*(t-0.5)*0.66).normalized())
+			pigments.append(color.darkened((1.0-t)*0.22))
+			finish.append(Vector2(glow, wind*t))
+		if t > 0:
+			_quad(i-2, i, i+1, i-1)
+
+
+## For a foliage-only batch. Bend each frond along its midrib; independent
+## tip and edge normals keep the broad faces from catching light as cards.
+func frond(base: Vector3, reach: Vector3, width: Vector3, hue: Color,
+		cell: int, bow: float, sway: float) -> void:
+	var ridge := width.cross(reach).normalized()
+	if ridge.y < 0.0:
+		ridge = -ridge
+	var axis := width.normalized()
+	var origin := Vector2(cell % 2, cell >> 1)
+	for t: float in [0.0, 0.5, 1.0]:
+		var i := vertices.size()
+		var p := base + reach*t + Y*(bow if t == 0.5 else 0.0)
+		var n := ridge + Y*0.34 + reach.normalized()*(t-0.5)*0.7
+		for sign_x: float in [-1.0, 1.0]:
+			vertices.append(p + width*sign_x)
+			normals.append((n + axis*sign_x*0.52).normalized())
+			pigments.append(hue)
+			corners.append((origin + Vector2(0.5 + sign_x*0.499, 0.999-0.998*t))*0.5)
+			finish.append(Vector2(t, sway))
+		if t > 0:
+			_quad(i-2, i, i+1, i-1)
 
 
 ## Sweep a tapered cross-section along a transported frame. No sudden
@@ -97,6 +125,27 @@ func tube(points: Variant, profile: Variant, color: Color,
 	var path := PackedVector3Array(points)
 	var radii := PackedFloat32Array(profile)
 	assert(path.size() == radii.size() and path.size() > 1)
+	# Smooth substantial tapering limbs, including the foreground grafts
+	# which are built by chapter code with the same brush.
+	if (wind == 0.0 and radii[0] >= 0.18 and radii[-1] < radii[0]*0.37
+			and path.size() >= 3 and color.r-color.g > 0.08 and color.b > color.g):
+		wind = -2.0
+	if wind == -2.0 and sides >= 6 and path.size() >= 3 and radii[0] >= 0.12:
+		var smooth := PackedVector3Array()
+		var sizes := PackedFloat32Array()
+		for j in path.size()-1:
+			smooth.append(path[j])
+			sizes.append(radii[j])
+			var a := path[maxi(0, j-1)]
+			var b := path[j]
+			var c := path[j+1]
+			var d := path[mini(path.size()-1, j+2)]
+			smooth.append(b.cubic_interpolate(c, a, d, 0.5))
+			sizes.append((radii[j] + radii[j+1]) * 0.5)
+		smooth.append(path[-1])
+		sizes.append(radii[-1])
+		path = smooth
+		radii = sizes
 	var axis := (path[1] - path[0]).normalized()
 	var u := X if absf(axis.x) < 0.87 else Z
 	var stride := TAU / sides

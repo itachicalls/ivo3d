@@ -8,10 +8,9 @@ var hint := ""
 var progress := -1.0
 var speaker := ""
 var line := ""
-var plate := ""
+var shot := ""
 var place := ""
 var _age := 0.0
-var _plate_age := 0.0
 var _hurt := 0.0
 
 
@@ -29,14 +28,10 @@ func status(health: int, fuel: float, prompt: String, held: float) -> void:
 	queue_redraw()
 
 
-func speak(who: String, text: String, panel: String) -> void:
+func speak(who: String, text: String, take: String) -> void:
 	speaker = who
 	line = text
-	if panel != plate:
-		# Don't retain a novel's worth of full-screen paintings on the GPU.
-		_paintings.erase("panels/" + plate)
-		plate = panel
-		_plate_age = 0.0
+	shot = take
 	queue_redraw()
 
 
@@ -47,16 +42,13 @@ func chapter(text: String) -> void:
 
 
 func talking() -> bool:
-	return not (speaker.is_empty() and line.is_empty() and plate.is_empty())
+	return not (speaker.is_empty() and line.is_empty() and shot.is_empty())
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	if talking():
-		if not plate.is_empty() and _plate_age < 8.0 and not options.reduced_motion:
-			_plate_age += delta
-			queue_redraw()
 		return
 	if not place.is_empty():
 		_age += delta
@@ -120,14 +112,11 @@ func _prompt() -> void:
 
 
 func _dialogue() -> void:
-	var art := "panels/" + plate
-	if not plate.is_empty() and painting(art):
-		draw_rect(bounds, NIGHT)
-		var zoom := 1.0 + 0.034 * smoothstep(0.0, 8.0, _plate_age)
-		paint(art, CENTER, CENTER * 2.0 * zoom)
-	else:
-		draw_rect(Rect2(bounds.position, Vector2(bounds.size.x, 51)), Color(NIGHT, 0.84))
+	draw_rect(Rect2(bounds.position, Vector2(bounds.size.x, 51)), Color(NIGHT, 0.88))
 	if line.is_empty() and speaker.is_empty():
+		return
+	if not shot.is_empty():
+		_subtitles()
 		return
 	var deep: bool = options.contrast or options.large_text or line.length() > 152
 	var top := 577.0 if deep else 659.0
@@ -147,3 +136,21 @@ func _dialogue() -> void:
 	var button := "Y" if not Input.get_connected_joypads().is_empty() else "E"
 	ink(button, Vector2(1480, 848), 25, GOLD)
 	paint(MOTH, Vector2(1480, 807), Vector2(41, 36), GOLD)
+
+
+func _subtitles() -> void:
+	# Keep the action clear above the bottom fifth of the frame. Preserve
+	# readability against dawn and white water without painting over hands.
+	var large: bool = options.large_text
+	var top := 699.0 if large else 745.0
+	if not speaker.is_empty():
+		top -= 34.0
+	var dark := Color(NIGHT, 0.98 if options.contrast else 0.85)
+	draw_rect(Rect2(bounds.position.x, top, bounds.size.x, bounds.end.y - top), dark)
+	if not speaker.is_empty():
+		ink(speaker, Vector2(800,top+31), 40 if large else 32, GOLD, true, 1100)
+		top += 45
+	passage(line, Vector2(800,(top+891.0)*0.5), Vector2(1340,890.0-top),
+		49 if large else 39, true)
+	var pad := not Input.get_connected_joypads().is_empty()
+	ink("Y" if pad else "E", Vector2(1530,822), 25, GOLD)

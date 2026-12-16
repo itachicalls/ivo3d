@@ -21,20 +21,24 @@ var _rng := RandomNumberGenerator.new()
 var _edge: float
 var _side: float
 var _air: Brush
+var _leaves: Brush
+var _mirror: Vector3
 var _bottom: float
 
 
-func grow(id: String, length: float, edge: float, rise: float, side: float, air: Brush) -> void:
+func grow(id: String, length: float, edge: float, rise: float, side: float, air: Brush, leaves: Brush) -> void:
 	room = id
 	_edge = edge
 	_side = side
 	_air = air
+	_leaves = leaves
+	_mirror = Vector3(side, 1, 1)
 	_bottom = minf(0, rise) - 7.0
 	_rng.seed = id.hash() + int(side) * 713
 	var pitch := 7.4 if id in ["conservatory", "pear", "glade", "nursery", "canopy"] else 6.4
 	var count := ceili((length + 21.0) / pitch) + 1
 	for i in count:
-		var z := 9.0 - i * pitch + side * 0.8
+		var z := 9.0 - i * pitch + side * 1.73
 		var progress := clampf(-z / length, 0.0, 1.0)
 		var p := Vector3(edge + 5.9, progress * rise, z)
 		match id:
@@ -43,12 +47,14 @@ func grow(id: String, length: float, edge: float, rise: float, side: float, air:
 				_lamp(p + Vector3(-2.7, _r(2, 4), -2), _r(0.36, 0.68))
 				_tree(p + X * 2.5, 0.84)
 			"descent", "glade", "tombs", "pear":
-				p.z += _r(-1.6, 1.6)
-				_tree(p, _r(0.88, 1.23))
+				var hero := (i + int(side)) % 4 == 0
+				p.z += _r(-1.5, 1.5)
+				p.x += -2.1 if hero else _r(-1.2, 2.8)
+				_tree(p, _r(1.17, 1.4) if hero else _r(0.69, 1.05), hero)
 				if id == "descent" and i % 2 == 0:
 					_arcade(p + X * 3.6, pitch, _r(1, 6), SLATE)
 				elif id == "tombs":
-					_bell(p + Vector3(-3.1, _r(0.3, 2.7), -2.9))
+					_bell(p + Vector3(-2.61, _r(0.3, 2.7), -2.9))
 			"bridge":
 				_viaduct(p, pitch, i)
 			"weir", "nave", "loft", "choir":
@@ -56,14 +62,16 @@ func grow(id: String, length: float, edge: float, rise: float, side: float, air:
 			"ink":
 				_meridian(p, pitch, i)
 			"ribs":
-				_archive(p, pitch)
+				_archive(p + Vector3(_r(-0.41, 1.47), _r(-1.7, 1.3), _r(-0.6, 0.8)), pitch)
 			"salt":
 				_theatre(p, pitch, i)
 			"nursery":
-				_nursery(p, i)
+				_nursery(p + Vector3(_r(-0.9, 2.8), _r(-2.1, 2.1), 0), i)
 			"canopy":
-				if progress < 0.94:
-					_silk(p + X * progress * 5.0, progress)
+				if progress < 0.94 and _rng.randf() < 0.81:
+					_silk(p + X * (progress * 5.0 + _r(-1.2, 3.4)) + Z*_r(-1.4, 1.4), progress)
+		if id in ["bridge", "weir", "nave", "loft", "choir", "ribs", "ink"] and _rng.randf() < 0.43:
+			_belfry(p + Vector3(_r(8, 21), _r(-1.2, 8.0), _r(-4, 4)))
 	if room == "choir":
 		_organ(Vector3(edge * 0.74, rise, -length - 13))
 	if room == "pear":
@@ -100,16 +108,22 @@ func _lamp(p: Vector3, s: float) -> void:
 func _arcade(p: Vector3, pitch: float, spring: float, tint: Color) -> void:
 	var base := Vector3(p.x, _bottom, p.z)
 	var top := p + Y * spring
-	tube([base, p - Y, p, top - Y * 0.6, top, top + Y * 13],
-		[0.56, 0.63, 0.39, 0.33, 0.53, 0.36], tint, 10)
+	var spire := top + Y*_r(4.4, 13.7)
+	tube([base, p - Y, p, top - Y * 0.6, top, top+Y*0.4, spire-Y*2.8, spire],
+		[0.76, 0.69, 0.48, 0.33, 0.53, 0.62, 0.29, 0.034], tint, 12)
+	for n in 4:
+		var radial := X.rotated(Y, 0.76 + n*PI*0.5)
+		wire([base + radial*0.71, p + radial*0.46, top - Y*0.6 + radial*0.31,
+			top + radial*0.49], 0.081, tint.lightened(0.1))
 	for n in 3:
 		hoop(top - Y * (n * 0.22), X * 0.51, Z * 0.51, 0.087, GOLD if n == 1 else tint)
 	var mid := top - Z * pitch * 0.5
 	for d: float in [-1.0, 1.0]:
 		var start := mid + Z * d * pitch * 0.5
-		var path := [start, start + Y * 0.94, start + Y * 2.25 - Z * d * 0.64,
+		var path := [start, start + Y * 0.94, start + Y * 1.67 - Z*d*0.22,
+			start + Y * 2.25 - Z * d * 0.64, mid + Y*2.94 + Z*d*1.86,
 			mid + Y * 3.46 + Z * d * 1.07, mid + Y * 4.2]
-		tube(path, [0.41, 0.3, 0.23, 0.18, 0.11], tint, 8)
+		tube(path, [0.41, 0.3, 0.27, 0.23, 0.207, 0.18, 0.11], tint, 8)
 		wire([start - Y * 2, mid + Z*d*1.45 + Y*0.6, mid + Y*1.16], 0.055, GOLD, 0.07)
 	if room == "conservatory":
 		hoop(mid + Y * 2.04, Z * 0.91, Y * 0.91, 0.075, GOLD)
@@ -121,70 +135,114 @@ func _arcade(p: Vector3, pitch: float, spring: float, tint: Color) -> void:
 			wire([crossbar - Z*pitch*0.5, crossbar + Z*pitch*0.5], 0.084, BARK)
 
 
-func _tree(p: Vector3, scale_factor: float) -> void:
+## Open lantern towers in the far mist, not another full copy of the wing.
+func _belfry(p: Vector3) -> void:
+	var tint := VERDIGRIS if room in ["weir", "nave", "loft", "choir"] else SLATE
+	var r := _r(1.6, 3.5)
+	var sill := p + Y*_r(0.7, 4.3)
+	var crown := sill + Y*r*1.55
+	tube([Vector3(p.x, _bottom, p.z), sill-Y*0.7, sill, sill+Y*0.23],
+		[r*1.18, r*0.86, r*1.11, r*1.08], tint, 10)
+	tube([crown, crown+Y*0.28, crown+Y*r*0.7, crown+Y*_r(3.6, 9.1)],
+		[r*1.17, r*1.18, r*0.65, 0.03], tint.lerp(IRON, 0.45), 10)
+	for j in 8:
+		var spoke := X.rotated(Y, j*TAU/8)*r*0.89
+		wire([sill+spoke, crown+spoke], 0.14, tint, 0.0, 5)
+	if _rng.randf() > 0.36:
+		var wick := sill.lerp(crown, 0.51)
+		bead(wick, r*0.24, r*0.54, FIRE, 0.84)
+		_glint(wick, 3.4*r, FIRE)
+
+
+func _tree(p: Vector3, scale_factor: float, hero := false) -> void:
 	var silver := room == "pear"
-	var wood := Color("957580") if silver else BARK
-	var height := _r(10.0, 15.0) * scale_factor
+	var wood := Color("ae9199") if silver else Color("674052").lerp(BARK, _r(0, 0.7))
+	var height := _r(9.0, 15.0) * scale_factor
 	var phase := _r(0, TAU)
+	var lean := Vector3(_r(-2.4, 1.6), 0, _r(-3.2, 3.2))
 	var trunk := PackedVector3Array()
 	var sizes := PackedFloat32Array()
-	for j in 12:
-		var t := j / 11.0
-		var a := phase + 6.8*t
-		var q := p + Vector3(cos(a)*1.09, lerpf(-2.7, height, t), sin(a)*1.24)
+	for j in 11:
+		var t := j / 10.0
+		var a := phase + 5.2*t
+		var q := p + Vector3(cos(a)*0.85, lerpf(-2.7, height, t), sin(a*1.33)*1.14)
+		q += lean*t + Vector3(_r(-0.23, 0.23), 0.0, _r(-0.24, 0.24))
 		trunk.append(q)
-		sizes.append((1.2 * pow(1.0 - t, 1.25) + 0.13) * scale_factor)
-	tube(trunk, sizes, wood, 12)
-	# The graft seam climbs the trunk and unfurls into a root fan below it.
-	for j in 7:
+		sizes.append((1.42 * pow(1.0 - t, 1.18) + 0.067) * scale_factor * _r(0.89, 1.09))
+	tube(trunk, sizes, wood, 16 if hero else 10, 0, -2)
+	# Unequal buttresses climb into the cambium, with one thin gilded scar.
+	var buttresses := 6 if hero else 4
+	for j in buttresses:
 		var path := PackedVector3Array()
 		var widths := PackedFloat32Array()
-		var a := phase + j * TAU / 7.0
+		var a := phase + j * TAU / buttresses + _r(-0.2, 0.2)
 		var ray := Vector3(cos(a), 0, sin(a))
-		var toe := p + ray * _r(2.5, 4.8)
+		var toe := p + ray * _r(2.3, 5.3)
+		toe.x = maxf(toe.x, _edge+0.7)
 		path.append(Vector3(toe.x, _bottom, toe.z))
-		path.append(toe - Y * 3.6)
-		path.append(p + ray * 2.8 - Y * 1.1)
-		widths.append_array(PackedFloat32Array([0.12, 0.34, 0.56]))
-		for k in range(2, 10):
-			var theta := a + 0.52*k
-			path.append(trunk[k] + Vector3(cos(theta), 0, sin(theta)) * sizes[k])
-			widths.append(sizes[k] * 0.39)
-		tube(path, widths, wood.lerp(PLUM, _r(0, 0.6)), 6)
-		if j % 3 == 0:
+		path.append(toe - Y * _r(2.6, 4.3))
+		path.append(p + ray * _r(1.7, 2.8) - Y * _r(0.8, 1.6))
+		widths.append_array(PackedFloat32Array([0.16, 0.35, 0.64]))
+		var twist := _r(-0.09, 0.35)
+		for k in range(2, _rng.randi_range(5, 9)):
+			var theta := a + twist*k
+			path.append(trunk[k] + Vector3(cos(theta), 0, sin(theta)) * sizes[k]*0.83)
+			widths.append(sizes[k] * _r(0.23, 0.41))
+		widths[-1] = 0.016
+		tube(path, widths, wood.lerp(PLUM, _r(0, 0.38)), 7 if hero else 5, 0, -2)
+		if j == 1:
 			var vein := PackedVector3Array()
 			for k in path.size():
 				vein.append(path[k] - X * widths[k])
-			wire(vein, 0.031, BONE if silver else GOLD, 0.28)
-	for j in 6:
-		var start := trunk[3 + j]
-		var ray := Vector3(_r(-0.85, 0.23), 0, -1.0 if j % 2 else 1.0).normalized()
-		var tip := start + ray * _r(3.6, 6.0) + Y * _r(0.3, 2.7)
-		tip.x = maxf(tip.x, _edge + 2.75)
-		var elbow := start.lerp(tip, 0.51) + Y * _r(-0.6, 0.6)
-		var joint := elbow.lerp(tip, 0.55) + X * _r(-0.36, 0.44)
-		tube([start, start.lerp(elbow, 0.53)+Y*0.38, elbow, joint, tip],
-			[0.49, 0.33, 0.27, 0.14, 0.025], wood, 8)
-		for k in 3:
-			var bud := elbow.lerp(tip, 0.46*k)
-			var end := bud + Vector3(_r(-0.87, 1.09), _r(0.6, 1.88), _r(-1.7, 1.7))
-			tube([bud, bud.lerp(end, 0.6) + Y * 0.32, end], [0.117, 0.081, 0.014], wood, 5)
-			_spray(end, 12, SILVER if silver else Color("547272"))
-		if j % 2 == 0 or silver:
-			_fruit(joint, _r(0.8, 2.85), _r(0.32, 0.58))
-		if room == "glade" or (room == "tombs" and j % 3 == 0):
-			for v in 3:
-				_trailing(elbow.lerp(tip, v * 0.47), _r(2.8, 6.0))
-	_spray(trunk[2] - X*1.4, 22, Color("81895e"))
+			wire(vein, 0.024, BONE if silver else GOLD, 0.18, 4)
+	var leaf := SILVER if silver else Color("619885").lerp(Color("6f627e"), _rng.randf())
+	for j in (8 if hero else 6):
+		var start := trunk[2 + j]
+		var ray := X.rotated(Y, phase + j*2.4)
+		if hero and j == 5:
+			ray = Vector3(-1, 0, _r(-0.31, 0.31)).normalized()
+		var span := 9.2 if hero and j == 5 else _r(3.1, 6.5)
+		var tip := start + ray * span + Y * _r(0.93, 4.2)
+		# Reach the rim with leaves, not solid boughs. The player can gain
+		# substantial height here, and the camera can swing above the banks.
+		tip.x = maxf(tip.x, _edge + 0.6 if start.y > p.y+7 else _edge + 1.95)
+		var elbow := start.lerp(tip, 0.37) + Y * _r(-0.76, 1.02)
+		var joint := elbow.lerp(tip, 0.49) + ray.cross(Y) * _r(-0.78, 0.72)
+		joint.x = maxf(joint.x,_edge+0.96)
+		var r := minf(sizes[2+j]*0.82, _r(0.26, 0.61))
+		tube([start, start.lerp(elbow, 0.46)+Y*0.34, elbow, joint, tip],
+			[r, r*0.8, r*0.63, r*0.41, 0.025], wood, 9 if hero else 6, 0, -2)
+		for k in (3 if hero else 2):
+			var bud := elbow if k == 0 else joint.lerp(tip, (k-1)*0.42)
+			var lateral := ray.rotated(Y, _r(0.58, 1.62) * (-1 if k%2 else 1))
+			var end := bud + lateral*_r(1.0, 2.4) + Y*_r(0.33, 2.08)
+			end.x = maxf(end.x,_edge+0.23)
+			var fork := bud.lerp(end, 0.56) + Y*_r(-0.28, 0.45)
+			tube([bud, fork, end], [0.114, 0.063, 0.012], wood, 5, 0, -2)
+			if hero or k == 0:
+				var shoot := fork + ray*_r(0.54, 1.32) + Y*_r(-0.49, 0.71)
+				shoot.x = maxf(shoot.x,_edge+0.12)
+				tube([fork, shoot], [0.054, 0.008], wood, 4, 0, -2)
+				_spray(shoot, 3, leaf)
+			_spray(end, 5 if hero else 4, leaf)
+		_spray(tip, 4, leaf)
+		if (j % 3 == 0 or (silver and j % 2 == 0)) and joint.x > _edge:
+			_fruit(joint, _r(0.91, 2.82), _r(0.24, 0.51))
+		if (room == "glade" or (room == "tombs" and j % 3 == 0)) and elbow.x > _edge:
+			_trailing(elbow, _r(2.6, 5.8))
+	_spray(trunk[2] - X*sizes[2], 8, Color("81895e"))
+	_spray(trunk[-1], 7, leaf)
 
 
 func _spray(p: Vector3, count: int, tint: Color) -> void:
+	var phase := _r(0, TAU)
 	for i in count:
-		var a := _r(0, TAU)
-		var ray := X.rotated(Y, a)
-		var tail := ray * _r(0.45, 1.34) + Y * _r(-0.56, 0.88)
-		var hue := tint.lerp(BARK, _r(0.0, 0.69))
-		blade(p + tail * _r(0, 0.24), tail, (ray.cross(Y)+Y*0.46)*_r(0.085, 0.21), hue, 0.05, 0.91)
+		var ray := X.rotated(Y, phase + 2.4*i)
+		var size := _r(0.88, 1.83)
+		var tail := ray * size + Y * _r(-1.23, 0.69)
+		var hue := tint.lerp(BARK, _r(0.0, 0.4)).lightened(_r(0, 0.14))
+		var width := (ray.cross(Y)+Y*_r(-0.84, 0.84)) * size*0.53
+		_leaves.frond(p*_mirror, tail*_mirror, width*_mirror, hue, 1, size*0.16, size*0.082)
 
 
 func _trailing(p: Vector3, drop: float) -> void:
@@ -194,7 +252,8 @@ func _trailing(p: Vector3, drop: float) -> void:
 		var q := p + Vector3(sin(t * 7.0) * 0.17, -t * drop, sin(t * 5.0) * 0.33)
 		points.append(q)
 		var ray := X.rotated(Y, j * 2.4)
-		blade(q, ray*0.46 - Y*0.53, ray.cross(Y)*0.111, SILVER.lerp(GOLD, t), 0.19)
+		_leaves.frond(q*_mirror, (ray*0.42-Y*0.54)*_mirror, ray.cross(Y)*0.21*_mirror,
+			SILVER.lerp(GOLD, t), 2, 0.09, 0.081)
 	wire(points, 0.022, Color("8b8057"), 0.08, 4)
 
 
@@ -240,19 +299,28 @@ func _chapel(p: Vector3) -> void:
 
 
 func _viaduct(p: Vector3, pitch: float, index: int) -> void:
-	p.y += 2.8 * sin(index * 0.82 + _side)
-	_arcade(p, pitch, 0.15, SLATE)
-	for j in 6:
-		var center := p - Z * pitch * 0.5
-		var a := (j + 0.5) * PI / 6.0
-		if _rng.randf() > 0.22:
-			var q := center + (Y*sin(a) + Z*cos(a)) * pitch * 0.54
-			block(q, Vector3(1.3, 0.67, 1.75), SLATE.lerp(BONE, _r(0, 0.28)), 0.0, a - PI * 0.5)
-	for j in 5:
-		var chip := p + Vector3(_r(-2, 1), _r(-4.8, 3.2), _r(-5, -1))
-		block(chip, Vector3(0.36, 0.42, 0.69) * _r(0.44, 1.51), SLATE, 0.0, _r(0, TAU))
-	if index % 2 == 0:
-		_trailing(p + Y * 2.6, 6.1)
+	# Each segment shares its endpoints with the next, even on a slope.
+	var a := p + Vector3(2.4*cos(index*0.51+_side), 2.6*sin(index*0.8+_side), 0)
+	var b := p + Vector3(2.4*cos((index+1)*0.51+_side), 2.6*sin((index+1)*0.8+_side), -pitch)
+	var cap := a + Y*_r(0.94, 2.47)
+	tube([Vector3(a.x, _bottom, a.z), a-Y*1.2, a-Y*0.5, a, cap, cap+Y*0.09],
+		[1.05, 0.63, 0.72, 0.89, 0.45, 0.012], SLATE, 12)
+	hoop(a, X*0.85, Z*0.85, 0.094, GOLD, 0.14)
+	var broken := _rng.randf() < 0.3
+	var arch := PackedVector3Array()
+	var thread := PackedVector3Array()
+	for j in (6 if broken else 17):
+		var t := j / 16.0
+		var q := a.lerp(b, t) + Y * 3.6 * pow(maxf(0, sin(t*PI)), 0.63)
+		arch.append(q)
+		thread.append(q - X*0.44 - Y*0.19)
+	wire(arch, 0.47, SLATE.lerp(BONE, _r(0.0, 0.14)), 0, 10)
+	wire(thread, 0.066, GOLD, 0.12, 4)
+	if broken or _rng.randf() < 0.38:
+		_trailing(arch[-1], _r(3.2, 7.4))
+		_spray(arch[-1], 6, Color("808271"))
+	if _rng.randf() < 0.31:
+		_lamp(arch[arch.size()/2] - Y*1.86, _r(0.38, 0.62))
 
 
 func _aviary(p: Vector3, pitch: float, index: int) -> void:
@@ -261,27 +329,28 @@ func _aviary(p: Vector3, pitch: float, index: int) -> void:
 	var sill := p + X*0.5 - Z*pitch*0.5
 	if room == "weir":
 		sill.y += (index % 4) * 0.82
-	var hue := Color("bb5134") if index % 2 == 0 else Color("db9955")
-	if room != "loft" or index % 3 == 0:
-		_lancet(sill, height, hue)
-	var cage := p + Vector3(-2.74, _r(-1.2, 3.0), _r(-3.2, 0.4))
-	_cage(cage, _r(0.64, 1.03))
+	var hue := Color("bb5134").lerp(Color("db9955"), _rng.randf())
+	if _rng.randf() < (0.31 if room == "loft" else 0.71):
+		_lancet(sill, height*_r(0.8, 1.16), hue)
+	var cage := p + Vector3(_r(-3.46, -1.26), _r(-2.4, 5.8), _r(-4.1, 0.6))
+	if _rng.randf() < 0.68:
+		_cage(cage, _r(0.53, 1.16))
 	if room == "loft":
 		_cage(p + Vector3(-1.2, _r(4.6, 8.8), -4.7), _r(0.89, 1.52))
 		_trailing(p + Y*5, _r(3, 8))
 	elif room == "nave":
-		# White, broken spill threads pressed against the outer ribs.
-		for j in 14:
-			var start := p + Vector3(_r(-1.2, -0.35), _r(7, 16), _r(-1.34, -0.31))
-			var end := Vector3(start.x - 0.5, _r(_bottom, -0.6), start.z)
-			var color := VERDIGRIS.lerp(GLASS, _r(0.04, 0.43))
-			blade(start, end - start, Z*_r(0.023, 0.111), color, 0.17, 0.79)
+		for j in _rng.randi_range(3, 7):
+			var start := p + Vector3(_r(-1.2, -0.35), _r(7, 16), _r(-1.84, -0.31))
+			var end := Vector3(start.x - 0.5, _bottom, start.z)
+			var w := Z*_r(0.057, 0.24)
+			panel(start-w, start+w, end+w*1.4, end-w*1.4, VERDIGRIS.lerp(GLASS, _r(0.04, 0.43)), 0.1, -4.0)
 	elif room == "choir":
 		_organ(p - X*0.86 + Y*2.5)
 	else:
-		for j in 11:
+		for j in 6:
 			var root := p + Vector3(_r(-2, 0), -5.8, _r(-3.5, 2))
-			blade(root, Vector3(_r(-1, 1), _r(2.5, 5.9), _r(-1.5, 1.5)), Z*0.12, VERDIGRIS)
+			var tip := Vector3(_r(-1, 1), _r(2.5, 5.9), _r(-1.5, 1.5))
+			_leaves.frond(root*_mirror, tip*_mirror, Z*0.73, GLASS, 0, 0.21, 0.29)
 
 
 func _lancet(p: Vector3, height: float, hue: Color) -> void:
@@ -289,8 +358,11 @@ func _lancet(p: Vector3, height: float, hue: Color) -> void:
 		var foot := p + Z * (i * 0.61)
 		var tip := foot + Y * (height + 1.55 - absf(i) * 0.83)
 		var color := hue.lerp(GLASS, 0.65 if abs(i) == 1 else 0.0)
-		blade(foot, tip - foot, Z * 0.36, color, 0.54, 0.0)
-		wire([foot, tip], 0.029, IRON)
+		var w := Z*0.297
+		var shoulder := tip - Y*0.69
+		panel(foot-w, foot+w, shoulder+w, shoulder-w, color, 0.41, -5)
+		panel(shoulder-w, shoulder+w, tip+Z*0.024, tip-Z*0.024, color, 0.52, -5)
+		wire([foot-w, shoulder-w, tip, shoulder+w, foot+w], 0.037, IRON, 0, 4)
 	hoop(p+Y*height*0.54, Z*1.72, Y*1.72, 0.062, GOLD, 0.18, 22)
 	for j in 6:
 		var ray := Z.rotated(X, j * TAU / 6.0)
@@ -302,7 +374,7 @@ func _cage(p: Vector3, radius: float) -> void:
 	var crown := p + Y * radius * 2.9
 	wire([crown, crown + Y*19], radius * 0.033, GOLD)
 	# Alternating planes read as individual links rather than a gold rod.
-	for j in 9:
+	for j in 5:
 		var axis := X if j % 2 else Z
 		hoop(crown + Y * j * 0.38, axis*0.127, Y*0.245, 0.035, GOLD, 0.11, 8, 4)
 	for level: float in [0.0, 0.19, 1.84]:
@@ -338,6 +410,9 @@ func _meridian(p: Vector3, pitch: float, index: int) -> void:
 	for row in 2:
 		var q := p + X * (row * 4.9 - 1.85)
 		var levels := _rng.randi_range(2, 4) if row == 0 else _rng.randi_range(5, 9)
+		if row == 1 and _rng.randf() < 0.24:
+			_lancet(q, _r(6.4, 10.4), Color("625888"))
+			continue
 		for k in 2:
 			var post := q + Z * (k * 2 - 1) * pitch * 0.5
 			block(post + Y*(levels*0.67-3.4), Vector3(1.43, levels*1.34+6.8, 0.29), ink)
@@ -345,6 +420,8 @@ func _meridian(p: Vector3, pitch: float, index: int) -> void:
 			var shelf := q + Y * (k * 1.34 - 2.32)
 			block(shelf, Vector3(1.87, 0.18, pitch), SLATE)
 			for j in 15:
+				if _rng.randf() < 0.15:
+					continue
 				var spine := shelf + Z * (j-7) * 0.394 - X * _r(0.19, 0.38)
 				var height := _r(0.6, 1.16)
 				var tone := ink.lerp(SLATE, _rng.randf()).lerp(PLUM, _r(0, 0.45))
@@ -357,7 +434,7 @@ func _meridian(p: Vector3, pitch: float, index: int) -> void:
 			_candle(ledge - X*0.7, _r(0.86, 1.53))
 	var line := p - X*3.12 - Y*1.13
 	wire([line + Z*pitch*0.5, line, line - Z*pitch*0.5], 0.046, Color("e97942"), 1.34)
-	for j in 7:
+	for j in _rng.randi_range(1, 4):
 		var page := p + Vector3(_r(-3.1, 0.3), _r(1.8, 7.7), _r(-3, 3))
 		var a := j * 1.47 + index
 		var u := X.rotated(Y, a)*0.48
@@ -395,25 +472,38 @@ func _archive(p: Vector3, pitch: float) -> void:
 
 func _theatre(p: Vector3, pitch: float, index: int) -> void:
 	# A pleated flight of velvet: full at the hem, caught at the waist.
-	var old := PackedVector3Array()
-	for j in 33:
-		var t := j / 32.0
-		var fold := cos(t * TAU * 6.0)
-		var row := PackedVector3Array()
-		for k in 11:
-			var y := -6.8 + 2.4*k
-			var gather := exp(-pow((y - 2.8) * 0.31, 2.0))
-			var reach := (t - 0.5) * pitch * (1.23 - 0.83 * gather)
-			var x := -1.9 + fold * (0.36 - gather*0.19) + 1.47*gather
-			row.append(p + Vector3(x, y, reach))
-		if j > 0:
-			var dye := Color("482345").lerp(Color("933b54"), 0.36 - 0.28*fold)
-			for k in 10:
-				panel(old[k], old[k+1], row[k+1], row[k], dye)
-		if j == 0 or j == 32:
-			wire(row, 0.087, GOLD, 0.16)
-		old = row
-	var knot := p - X*0.53 + Y*2.8
+	var waist := _r(1.36, 4.22)
+	var phase := _r(0.0, TAU)
+	var lobes := _r(4.8, 6.7)
+	var dye := Color("542439").lerp(Color("a43758"), _r(0.33, 0.84))
+	var offset := _r(-0.59, 0.66)
+	# One indexed cloth grid, continuous vertex normals along the folds.
+	var first_edge := PackedVector3Array()
+	var last_edge := PackedVector3Array()
+	for j in 49:
+		var t := j / 48.0
+		var angle := (t*lobes)*TAU + phase + 0.37*sin(12.0*t+phase)
+		var fold := cos(angle)
+		for k in 15:
+			var y := -6.8 + 1.75*k
+			var gather := exp(-pow((y - waist) * 0.31, 2.0))
+			var reach := (t - 0.5) * pitch * (1.19 - 0.79*gather) + offset*gather
+			var x := -1.9 + fold * (0.34 - gather*0.19) + 1.47*gather
+			var q := p + Vector3(x, y, reach)
+			if j == 0:
+				first_edge.append(q)
+			elif j == 48:
+				last_edge.append(q)
+			var v := vertices.size()
+			vertices.append(q)
+			normals.append(Vector3(-1.0, -0.28*(y-waist)*gather, -1.62*sin(angle)).normalized())
+			pigments.append(dye.darkened(0.17 + 0.14*fold))
+			finish.append(Vector2(0.0, -3.0))
+			if j > 0 and k > 0:
+				_quad(v-16, v-15, v, v-1)
+	wire(first_edge, 0.087, GOLD, 0.16)
+	wire(last_edge, 0.087, GOLD, 0.16)
+	var knot := p - X*0.53 + Y*waist + Z*offset
 	for j in 3:
 		hoop(knot + Y*j*0.11, X*0.49, Z*1.46, 0.054, GOLD, 0.17)
 	var rope := [knot-X*0.49, knot-X*0.9-Y, knot-X*1.2-Y*1.46+Z*0.7]
@@ -421,16 +511,17 @@ func _theatre(p: Vector3, pitch: float, index: int) -> void:
 	tube([rope[2], rope[2]-Y*0.66], [0.081, 0.31], GOLD)
 	# Rose garland on the bone of the arch.
 	var garland := PackedVector3Array()
+	var sag := _r(2.75, 5.19)
 	for j in 15:
 		var t := j / 14.0
-		var q := p + Vector3(-3.1, 8.9 - sin(PI*t)*3.41, -t*pitch)
+		var q := p + Vector3(-3.1, 8.9 - sin(PI*t)*sag, -t*pitch)
 		garland.append(q)
 		if j % 3 == 0:
 			_rose(q - X*0.21)
 		else:
 			blade(q, Vector3(-0.61, -0.27, _r(-0.56, 0.56)), Z*0.22, BONE)
 	wire(garland, 0.166, BONE, 0.08, 8)
-	for j in 19:
+	for j in 9:
 		var root := p + Vector3(_r(-3.5, -1.6), -5.9, _r(-3.1, 3.1))
 		var tip := root + Vector3(_r(-1.2, 0.7), _r(1.3, 6.1), _r(-1.6, 1.6))
 		tube([root, root.lerp(tip, 0.79), tip], [0.32, 0.24, 0.005], BONE.lerp(SLATE, _r(0, 0.57)), 5)
@@ -496,26 +587,28 @@ func _nursery(p: Vector3, index: int) -> void:
 func _silk(p: Vector3, progress: float) -> void:
 	var blue := Color("839ac4")
 	var butter := Color("fce2a4")
-	var height := lerpf(17.0, 2.8, progress)
-	for j in 7:
+	var height := lerpf(17.0, 2.8, progress)*_r(0.63, 1.37)
+	var twist := _r(2.3, 5.9)*_side
+	var lean := Vector3(_r(-1.65, 2.8), 0, _r(-2.3, 2.1))
+	var count := _rng.randi_range(3, 6)
+	for j in count:
 		var filament := PackedVector3Array()
 		var radii := PackedFloat32Array()
-		var phase := j * 0.83
+		var phase := j * TAU/count + _r(-0.4, 0.4)
+		var bloom := _r(0.85, 3.1)
+		var tip_height := height*_r(0.61, 1.24)
 		for k in 21:
 			var t := k / 20.0
-			var angle := t*6.81 + phase
-			var radius := 0.74 + 2.56*t
-			var q := p + Vector3(cos(angle)*radius, lerpf(_bottom - p.y, height, t), sin(angle)*radius)
+			var angle := t*twist + phase
+			var radius := 0.52 + bloom*t*t
+			var q := p + lean*t + Vector3(cos(angle)*radius, lerpf(_bottom-p.y, tip_height, t), sin(angle)*radius)
 			filament.append(q)
-			radii.append(lerpf(0.34, 0.016, t))
-			if k >= 7 and k % 3 == 0:
+			radii.append(lerpf(0.46, 0.016, t))
+			if q.y > p.y-3.4 and k % 4 == 0:
 				var ray := X.rotated(Y, phase + t)
 				var end := q + ray*1.42 + Y*_r(0.16, 1.47)
 				tube([q, q.lerp(end, 0.58)+Y*0.31, end], [0.07, 0.048, 0.008], butter, 5, 0.18)
-				for n in 5:
-					var dir := ray.rotated(Y, n*1.57)
-					blade(end, dir*_r(0.3, 0.63) - Y*_r(0.21, 0.88), dir.cross(Y)*0.11,
-						butter.lerp(blue, _r(0, 0.57)), 0.24, 1.24)
+				_spray(end, 4, butter.lerp(blue, _r(0.0, 0.35)))
 				if j == 1:
 					var tear := end - Y*_r(0.87, 2.86)
 					wire([end, tear], 0.018, GOLD)

@@ -17,6 +17,10 @@ from mathutils import Vector as V, Matrix
 
 
 HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE))
+from keeper_hands import glove
+
 DEST = HERE.parent / "game/keeper"
 DEST.mkdir(exist_ok=True)
 rand = Random(122)
@@ -25,6 +29,7 @@ scene = bpy.context.scene
 with tempfile.TemporaryDirectory(prefix="keeper_", dir=HERE) as temp:
     sheet = Path(temp) / "keeper_sheet.png"
     subprocess.run(["python", str(HERE / "keeper_paint.py"), str(sheet)], check=True)
+    (DEST / "keeper_keeper_sheet.png").write_bytes(sheet.read_bytes())
     atlas = bpy.data.images.load(str(sheet))
     atlas.pack()
 
@@ -52,9 +57,11 @@ def material(name, color=None, rough=.77, metal=0, emission=0, alpha=1.):
     return mat
 
 
-INK = material("Dyeworks")
-GILT = material("OldGold", rough=.37, metal=.57)
-GLAZE = material("Porcelain", rough=.41)
+INK = material("Dyeworks", rough=.78)
+GILT = material("OldGold", rough=.29, metal=.76)
+GLAZE = material("Porcelain", rough=.245)
+LEATHER = material("Kidskin", rough=.51)
+CHAR = material("Fracture", (.044, .016, .011), rough=.63)
 FISSURE = material("Fissure", (1., .29, .038), emission=3.6)
 FLAME = material("Flame", (1., .34, .04), emission=5.)
 GLASS = material("Bubble", (.08, .57, .51), .16, .08, .38, .37)
@@ -88,6 +95,14 @@ def sample(rows, t):
     return [mix(a, b, p-i) for a, b in zip(rows[i], rows[i+1])]
 
 
+def spline(rows, t):
+    p = min(1., max(t, 0.))*(len(rows)-1)
+    i = min(int(p), len(rows)-2)
+    u = p-i
+    return [b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)))
+            for a, b, c, d in zip(rows[max(i-1, 0)], rows[i], rows[i+1], rows[min(i+2, len(rows)-1)])]
+
+
 class Part:
     """One mesh per moving joint. Join details by material as we build."""
     def __init__(self, name, pivot, parent=None):
@@ -119,14 +134,14 @@ class Part:
                 self.tex.extend(uv(tile, x/n, y/m) for x, y in corners)
                 self.ids.append(slot)
 
-    def shape(self, center, profile, tile, n=16, mat=INK, pleat=0):
+    def shape(self, center, profile, tile, n=16, mat=INK, pleat=0, smooth=1):
         # Rows are (height, lateral radius, depth[, fore/aft offset]), bottom up.
         def ring(u, v):
-            z, rx, ry, *offset = sample(profile, v)
+            z, rx, ry, *offset = (spline if smooth > 1 else sample)(profile, v)
             a = u*tau
             w = 1+pleat*sin(7*a+v*1.8)
             return V(center)+V((rx*w*sin(a), -ry*w*cos(a)+(offset[0] if offset else 0), z))
-        self.grid(n, len(profile)-1, ring, tile, mat, wrap=True)
+        self.grid(n, (len(profile)-1)*smooth, ring, tile, mat, wrap=True)
 
     def oval(self, c, r, tile, n=12, m=8, mat=INK):
         def point(u, v):
@@ -134,7 +149,7 @@ class Part:
             return V(c)+V((r[0]*sin(a)*cos(b), -r[1]*cos(a)*cos(b), r[2]*sin(b)))
         self.grid(n, m, point, tile, mat, wrap=True)
 
-    def cord(self, points, width, tile=3, mat=INK, n=5, closed=False):
+    def cord(self, points, width, tile=3, mat=INK, n=8, closed=False):
         points = [V(p) for p in points]
         k = len(points)
         frames = []
@@ -186,14 +201,14 @@ def head(parent):
             (.072, 1.486, .152, .151), (.099, 1.484, .141, .141),
             (.105, 1.48, .132, .136)]
     def bonnet(u, v):
-        y, z, rx, rz = sample(hood, v)
+        y, z, rx, rz = spline(hood, v)
         a = u*tau
         wrinkle = .014*cos(13*a+5*v)+.018*cos(6*a-5*v)
         return V((rx*(1+wrinkle)*cos(a)+.053*(1-v)**3, y-(.046*sin(a)+.013*cos(3*a))*ease(v),
                   z-rz*(1+wrinkle)*sin(a)))
-    h.grid(52, 24, bonnet, "hood", wrap=True)
+    h.grid(96, 40, bonnet, "hood", wrap=True)
     for v, width, col in [(.79, .009, 5), (.831, .002, 3), (.88, .007, 6), (.914, .003, 4)]:
-        h.cord(circuit(lambda a: bonnet(a/tau, v), 52), width, col, closed=True)
+        h.cord(circuit(lambda a: bonnet(a/tau, v), 96), width, col, closed=True)
     for j in range(13):
         h.cord(line(lambda t: bonnet((j+.65*t)/13, .07+.74*t), 17),
                lambda t: .001+.004*sin(pi*t), 5 if j%3 else 2)
@@ -211,34 +226,51 @@ def head(parent):
                (1.434, .121, .194), (1.397, .093, .192), (1.361, .061, .18),
                (1.348, .024, .163), (1.348, .002, .156)]
     def mask(u, v, offset=0.):
-        z, w, depth = sample(contour, v)
+        z, w, depth = spline(contour, v)
         a = (u-.5)*2.83
         x = sin(a)*w
         y = mix(.078, depth, cos(a)**.83)
-        y += .029*exp(-(x/.018)**2-((v-.557)/.096)**2)
-        y -= .009*exp(-((abs(x)-.061)/.032)**2-((v-.445)/.049)**2)
+        y += .031*exp(-(x/.017)**2-((v-.557)/.096)**2)
+        y -= .011*exp(-((abs(x)-.061)/.032)**2-((v-.445)/.049)**2)
+        y += .006*exp(-((abs(x)-.075)/.035)**2-((v-.53)/.043)**2)
+        y += .004*exp(-((abs(x)-.054)/.044)**2-((v-.378)/.044)**2)
         return V((x+offset*sin(a), y+offset*cos(a), z))
-    h.grid(54, 50, mask, "face", GLAZE)
+    h.grid(112, 100, mask, "face", GLAZE)
     for s in (-1, 1):
         def slit(u, v):
             return mask(.5+s*(.06+.253*u), .452-.012*u+.014*sin(pi*u)
                         +(.047*v-.024)*sin(pi*u)**.75, .002)
-        h.grid(20, 4, slit, 0, flip=s < 0)
-        h.cord(line(lambda u: slit(u, 0), 20), lambda t: .00025+.0026*sin(t*pi), 8)
-        h.cord(line(lambda t: mask(.5+s*.498, t, .001), 40), .0027, 3, GILT)
+        h.grid(36, 8, slit, 0, flip=s < 0)
+        h.cord(line(lambda u: slit(u, 0), 36), lambda t: .00015+.0026*sin(t*pi), 8)
+        h.cord(line(lambda u: slit(u, .85), 36), lambda t: .00005+.00042*sin(t*pi), 4, FISSURE)
+        h.cord(line(lambda t: mask(.5+s*.498, t, .001), 80), .0027, 3, GILT)
+    chips = Random(93)
     def crack(points, r, glow):
-        pts = []
-        for i in range((len(points)-1)*4+1):
-            u, v = sample(points, i/((len(points)-1)*4))
-            pts.append(mask(u, v, .001))
-        h.cord(pts, r, 2)
+        uv_points = []
+        for a, b in zip(points, points[1:]):
+            steps = max(2, int(90*max(abs(a[0]-b[0]), abs(a[1]-b[1]))))
+            for i in range(steps):
+                u, v = sample((a, b), i/steps)
+                uv_points.append((u, v+chips.uniform(-.002, .002) if i else v))
+        uv_points.append(points[-1])
+        def width(t):
+            return r*(.08+sin(pi*t)**.58)*(.85+.16*cos(t*103)+.12*sin(t*49))
+        # Dark chipped bevel with a narrower, irregular molten core.
+        h.cord([mask(u, v, .00019) for u, v in uv_points], width, 2, CHAR)
         if glow:
-            h.cord([p+V((0, .0016, 0)) for p in pts], r*.63, 4, FISSURE)
+            h.cord([mask(u, v, .0004+width(i/(len(uv_points)-1))*.86)
+                    for i, (u, v) in enumerate(uv_points)], lambda t: width(t)*.53, 4, FISSURE)
     crack([(.945, .56), (.856, .568), (.8, .602), (.733, .593), (.64, .629),
            (.596, .624), (.556, .648), (.451, .655), (.382, .677), (.3, .662),
-           (.231, .679), (.17, .67)], .0034, True)
+           (.231, .679), (.17, .67)], .0031, True)
     crack([(.733, .593), (.701, .55), (.664, .54), (.673, .494)], .001, False)
     crack([(.382, .677), (.419, .729), (.398, .742), (.46, .807)], .001, False)
+    for branch in [[(.419, .729), (.473, .71), (.487, .714), (.519, .692)],
+                   [(.596, .624), (.574, .579), (.597, .553)],
+                   [(.8, .602), (.793, .638), (.737, .659), (.75, .707)],
+                   [(.231, .679), (.246, .623), (.204, .59), (.209, .56)],
+                   [(.701, .55), (.759, .522), (.766, .493)]]:
+        crack(branch, .00064, False)
     h.seal()
 
 
@@ -251,15 +283,15 @@ def costume(chest):
         a = (u-.5)*1.24
         return V((sin(a)*(.123+.15*v), cos(a)*(.129+.05*v),
                   1.158-.575*v-.106*v*v*cos(a*4)))
-    silk.grid(18, 16, bib, "cape")
-    silk.cord(line(lambda u: bib(u, 1), 18), .004, 3)
+    silk.grid(36, 28, bib, "cape")
+    silk.cord(line(lambda u: bib(u, 1), 36), .004, 3)
     for j in range(4):
         silk.oval(bib(.5, .14+.149*j), (.01, .008, .016), 3, 8, 5)
     # The bell opens over the knees. The two outer vanes have different losses
     # along their edges but share one mirrored, painted wing.
     for side in (-1, 1):
         for outer in (False, True):
-            n = 64 if outer else 48
+            n = 96 if outer else 72
             damage = [rand.uniform(0, .037) if i%3 else rand.uniform(-.064, .018)
                       for i in range(n+1)]
             def panel(u, v):
@@ -281,12 +313,12 @@ def costume(chest):
                 if outer and side == 1:
                     ry += .011
                 return V((sin(a)*rx, -cos(a)*ry-.109*k*k, z))
-            silk.grid(n, 26, panel, "wing" if outer else "dress", flip=side > 0)
+            silk.grid(n, 38, panel, "wing" if outer else "dress", flip=side > 0)
             silk.cord(line(lambda u: panel(u, 1), n), .003 if outer else .002, 3 if outer else 2)
-            silk.cord(line(lambda v: panel(1, v), 26), .004, 3)
+            silk.cord(line(lambda v: panel(1, v), 38), .004, 3)
             if outer:
-                silk.cord(line(lambda v: panel(0, v), 26), .004, 3)
-                for i in (7, 18, 22, 32, 45, 56, 61):
+                silk.cord(line(lambda v: panel(0, v), 38), .004, 3)
+                for i in (10, 27, 33, 48, 68, 84, 92):
                     root = panel(i/n, 1)
                     silk.cord([root, root+V((.005*side, 0, -.027)), root+V((-.011*side, -.018, -.071))],
                               lambda t: .0036*(1.01-t), 3)
@@ -301,10 +333,11 @@ def costume(chest):
             z = 1.318+.018*tier-(.191-.034*tier)*v
             z += (.042*abs(sin(a))-.023*cos(6*a)-.026*cos(a))*v*v
             return V((sin(a)*rx, -cos(a)*ry-.032*max(cos(a), 0)*flare, z))
-        chest.grid(72, 9, collar, "cape", flip=True, wrap=True)
-        chest.cord(circuit(lambda a: collar(a/tau, 1.), 72), .004, 3, GILT, closed=True)
+        chest.grid(112, 15, collar, "cape", flip=True, wrap=True)
+        chest.cord(circuit(lambda a: collar(a/tau, 1.), 112), .004, 3, GILT, closed=True)
+        chest.cord(circuit(lambda a: collar(a/tau, .93), 112), .0015, 2, closed=True)
     for j in range(3):
-        chest.ring((0, .008, 1.29+.023*j), .116, .115, .024, 5 if j != 1 else 6, tilt=.012*(j-1))
+        chest.ring((0, .008, 1.29+.023*j), .116, .115, .024, 5 if j != 1 else 6, n=48, tilt=.012*(j-1))
     chest.oval((0, .219, 1.192), (.039, .018, .053), 3, mat=GILT)
     chest.oval((0, .234, 1.192), (.026, .012, .039), 7)
     for s in (-1, 1):
@@ -351,19 +384,28 @@ def lantern(hand, pivot, lower):
     chain = Part("Chain", pivot, hand)
     chain.obj.rotation_euler = lower.inverted().to_euler()
     c = V(pivot)-V((0, 0, .305))
-    for i in range(5):
+    # The hanging bail pivots on the axis of the actual grip, held between
+    # the palm and the distal pads. Keep the end stops outside the thumb.
+    chain.cord(line(lambda t: pivot+V((.144*t-.072, 0, 0)), 24), .0118, 8, LEATHER, 24)
+    for s in (-1, 1):
+        for x in (.058, .062, .07):
+            chain.cord(circuit(lambda a: pivot+V((s*x, .012*sin(a), .012*cos(a))), 24),
+                       .0018, 3, GILT, closed=True)
+        chain.oval(pivot+V((s*.072, 0, 0)), (.01, .015, .015), 3, 20, 12, GILT)
+    chain.cord(line(lambda t: pivot+V((.072*cos(pi*t), 0, -.083*sin(pi*t))), 48), .0055, 3, GILT, 12)
+    for i in range(2):
         def link(a):
             return V(pivot)+V((sin(a)*(.013 if i%2 else .004),
-                              sin(a)*(.002 if i%2 else .013), .023*cos(a)-.026*i))
-        chain.cord(circuit(link, 12), .0042, 3 if i%2 else 8, GILT, closed=True)
+                              sin(a)*(.002 if i%2 else .013), .017*cos(a)-.093-.022*i))
+        chain.cord(circuit(link, 24), .0037, 3 if i%2 else 8, GILT, closed=True)
     chain.shape(c, [(.089, .065, .065), (.102, .076, .076), (.126, .077, .077),
                    (.129, .095, .095), (.144, .085, .085), (.159, .066, .066),
-                   (.168, .031, .031), (.185, .018, .018), (.188, .001, .001)], 8, 28, GILT)
+                   (.168, .031, .031), (.185, .018, .018), (.188, .001, .001)], 8, 64, GILT)
     chain.shape(c, [(-.143, .001, .001), (-.14, .079, .079), (-.133, .09, .09),
-                    (-.102, .09, .09), (-.093, .079, .079)], 8, 28, GILT)
+                    (-.102, .09, .09), (-.093, .079, .079)], 8, 64, GILT)
     for z, r in [(.171, .028), (.13, .094), (.108, .078), (.094, .073),
                  (-.099, .087), (-.131, .09), (-.139, .081)]:
-        chain.ring(c+V((0, 0, z)), r, r, .004, 3, GILT, 28)
+        chain.ring(c+V((0, 0, z)), r, r, .004, 3, GILT, 64)
     for i in range(12):
         a = i*tau/12
         for r, z in [(.077, .116), (.09, -.114)]:
@@ -382,12 +424,12 @@ def lantern(hand, pivot, lower):
     bubble = Part("Glass", c, chain)
     bubble.shape(c, [(-.105, .073, .073), (-.09, .09, .09), (-.067, .11, .11),
                   (-.034, .125, .125), (.001, .128, .128), (.038, .12, .12),
-                  (.062, .106, .106), (.084, .084, .084), (.104, .069, .069)], 11, 36, GLASS)
+                  (.062, .106, .106), (.084, .084, .084), (.104, .069, .069)], 11, 80, GLASS, smooth=4)
     for s in (-1, 1):
         def glint(t):
             a = .19+t*.59
-            return c+V((s*.088*cos(a), s*.098*cos(a), .124*sin(a)-.004))
-        bubble.cord(line(glint, 14), lambda t: .0002+.0045*sin(pi*t), 11, LUSTER)
+            return c+V((s*.083*cos(a), s*.1*cos(a), .12*sin(a)-.004))
+        bubble.cord(line(glint, 24), lambda t: .0001+.0017*sin(pi*t), 11, LUSTER)
         bubble.oval(glint(0)-V((0, 0, .012)), (.003, .003, .004), 11, 7, 4, LUSTER)
     bubble.seal()
     fire = Part("Wick", c-V((0, 0, .068)), bubble)
@@ -395,7 +437,7 @@ def lantern(hand, pivot, lower):
         z, r, x = sample([(0, .012, 0), (.02, .039, 0), (.05, .045, .003), (.078, .032, .011),
                           (.096, .021, .009), (.13, .009, -.009), (.161, .0001, .004)], v)
         return fire.pivot+V((x+r*cos(u*tau), r*sin(u*tau), z))
-    fire.grid(16, 18, tongue, 4, FLAME, wrap=True)
+    fire.grid(32, 30, tongue, 4, FLAME, wrap=True)
     for i in range(7):
         fire.oval(c+V((rand.uniform(-.062, .062), rand.uniform(-.043, .043),
                         rand.uniform(-.024, .072))), (.0026, .0026, .005), 4, 6, 4, FLAME)
@@ -404,31 +446,70 @@ def lantern(hand, pivot, lower):
 
 def arm(chest, side, tag):
     upper = Part("Sleeve"+tag, (side*.17, .019, 1.218), chest)
-    upper.shape(upper.pivot, [(-.328, .033, .036), (-.289, .073, .074),
-                (-.22, .081, .08), (-.126, .091, .091), (-.045, .092, .09),
-                (.016, .073, .071), (.053, .024, .024)], "hood", 24, pleat=.06)
     elbow = upper.pivot-V((0, 0, .286))
     lower = Part("Bracer"+tag, elbow, upper)
-    lower.shape(elbow, [(-.224, .061, .06), (-.221, .075, .07), (-.173, .069, .067),
-                (-.068, .076, .078), (0, .074, .077), (.046, .044, .045)], 5, 20, pleat=.07)
-    for i in range(3):
-        lower.ring(elbow-V((0, 0, .177+i*.021)), .071, .067, .006, 3 if i != 1 else 7)
-    fist = elbow-V((0, 0, .274))
-    lower.oval(fist+V((0, 0, .013)), (.047, .047, .069), 8)
-    for i in range(4):
-        lower.oval(fist+V((side*(.031-.021*i), .026, -.011)),
-                   (.014, .031, .032), 9, 8, 6)
-    lower.oval(fist+V((-side*.035, .026, .01)), (.022, .024, .037), 9, 8, 6)
+
+    def tailored(part, profile, tile, folds):
+        def cloth(u, v):
+            z, rx, ry, off = spline(profile, v)
+            a = u*tau
+            # Bias-cut puckering gathering into the elbow and the wrist.
+            crease = .0018*sin(8*a+6*v)+.0014*cos(13*a-3*v)
+            for center, width, depth in folds:
+                t = (z-center-.012*cos(2*a+9*v)-.008*sin(3*a-6*v))/width
+                crease += depth*(exp(-t*t)-.58*exp(-(t+1.45)**2))*(.64+.36*cos(3*a+center*53))
+            return part.pivot+V(((rx+crease)*sin(a), off-(ry+crease)*cos(a), z))
+        part.grid(56, 56, cloth, tile, wrap=True)
+        for angle in (.21, .73):
+            def seam(t):
+                return cloth(angle+.021*sin(4*t), .12+.77*t)
+            part.cord(line(seam, 48), .00145, 1)
+            for i in range(33):
+                part.cord(line(lambda t: seam((i+.63*t)/33), 2), .00156, 6, n=5)
+
+    tailored(upper, [(-.35, .006, .005, -.004), (-.337, .043, .045, -.005),
+             (-.313, .061, .064, -.006), (-.284, .069, .07, -.005),
+             (-.245, .066, .069, 0), (-.208, .072, .076, .005),
+             (-.145, .082, .085, .009), (-.086, .086, .087, .004),
+             (-.034, .093, .094, 0), (.023, .077, .073, 0), (.06, .017, .016, 0)],
+             "hood", [(-.255, .009, .005), (-.219, .012, .009), (-.181, .013, .005),
+                      (-.084, .018, .007)])
+    tailored(lower, [(-.215, .039, .036, 0), (-.167, .044, .045, 0), (-.144, .05, .052, 0),
+             (-.106, .055, .06, .003), (-.064, .063, .067, .002), (-.021, .068, .068, 0),
+             (.018, .061, .059, 0), (.043, .046, .047, 0), (.062, .006, .006, 0)],
+             5, [(-.143, .007, .004), (-.125, .009, .005), (-.051, .012, .004),
+                 (-.025, .008, .005)])
+    # Turn the cuff back on itself: lining, rolled edge, bound leather band.
+    lower.shape(elbow, [(-.183, .03, .026), (-.222, .032, .028),
+                (-.229, .037, .034), (-.229, .046, .043), (-.223, .049, .046),
+                (-.191, .047, .045), (-.159, .052, .052), (-.153, .051, .05),
+                (-.155, .041, .041)], 8, 56, LEATHER, smooth=3)
+    for z, rx, ry, r in [(.223, .049, .046, .0025), (.217, .049, .046, .001),
+                         (.166, .051, .05, .001), (.159, .052, .052, .0028)]:
+        lower.ring(elbow-V((0, 0, z)), rx, ry, r, 3, GILT, n=56)
+    for i in range(28):
+        def stitch(t):
+            a = (i+t*.66)*tau/28
+            return elbow+V((.048*sin(a), .046*cos(a), -.211+.002*t))
+        lower.cord(line(stitch, 3), .00078, 10, n=5)
+    for j in range(2):
+        lower.oval(elbow+V((side*.047, 0, -.181-.019*j)), (.004, .006, .006), 3, 16, 8, GILT)
     upper.seal()
     lower.seal()
+    wrist = elbow-V((0, 0, .239))
+    hand = Part("Hand"+tag, wrist, lower)
+    glove(hand.obj, LEATHER, uv, side > 0)
+
     def bend(pitch, spread):
         return Matrix.Rotation(pitch, 3, 'X') @ Matrix.Rotation(-spread, 3, 'Y')
-    a = bend(.17, .74) if side > 0 else bend(-.21, -.36)
-    b = bend(1.24, .48) if side > 0 else bend(.46, -.12)
+    a = bend(.17, .71) if side > 0 else bend(-.17, -.47)
+    b = bend(1.24, .46) if side > 0 else bend(.48, -.24)
     upper.obj.rotation_euler = a.to_euler()
     lower.obj.rotation_euler = (a.inverted() @ b).to_euler()
     if side > 0:
-        lantern(lower, fist, b)
+        grip = Matrix.Rotation(-.45, 3, 'Z') @ Matrix.Rotation(1.38, 3, 'X')
+        hand.obj.rotation_euler = (b.inverted() @ grip).to_euler()
+        lantern(hand, wrist+V((0, -.016, -.081)), grip)
 
 
 def check_export(path):
@@ -440,14 +521,16 @@ def check_export(path):
         gltf = json.loads(stream.read(length))
     nodes = gltf["nodes"]
     by_name = {node["name"]: node for node in nodes}
-    for lineage in ("Torso Bonnet", "Torso Silk", "Torso SleeveL BracerL",
-                    "Torso SleeveR BracerR Chain Glass Wick",
+    for lineage in ("Torso Bonnet", "Torso Silk", "Torso SleeveL BracerL HandL",
+                    "Torso SleeveR BracerR HandR Chain Glass Wick",
                     "ThighR ShinR BootR", "ThighL ShinL BootL"):
         names = lineage.split()
         for parent, child in zip(names, names[1:]):
             assert child in [nodes[i]["name"] for i in by_name[parent]["children"]], child
     assert by_name["SleeveR"]["translation"][0] > 0
     assert by_name["Bonnet"]["translation"][2] < 0
+    assert gltf["meshes"][by_name["HandR"]["mesh"]]["extras"]["targetNames"] == ["Uncurl"]
+    assert gltf["meshes"][by_name["HandR"]["mesh"]]["weights"] == [0]
     assert abs(by_name["Glass"]["translation"][1]+.305) < .0001
     assert len(gltf["images"]) == 1 and "bufferView" in gltf["images"][0]
     assert any(m.get("alphaMode") == "BLEND" for m in gltf["materials"])
