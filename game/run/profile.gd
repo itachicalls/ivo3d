@@ -2,11 +2,11 @@ extends RefCounted
 
 const PAGES := [
 	"Once there was a field, and the field had a girl in it. She would not come in when the lamps were lit.",
-	"The birds knew what to call her. They would not say it. Birds are polite about what they love.",
+	"The birds knew what to call her, and would not say it. Birds are polite about what they love.",
 	"I wrote the day down so it could not leave. The ink would not dry.",
 	"If I do not breathe out, it is still that evening.",
 	"I practiced goodbye on a chair. The chair was better at it.",
-	"I drew her smaller. I drew her quieter. She would not come in either.",
+	"I drew her smaller. I drew her quieter. None of them would come in either.",
 	"Sister, if you are reading this, you held the lamp longer than I asked. Let it be said. I am ready to hear it wrong.",
 ]
 

@@ -144,5 +144,6 @@ func _dialogue() -> void:
 	var height := 879.0 - top - margin
 	passage(line, Vector2(800, top + margin + height * 0.5), Vector2(1260, height),
 		50 if options.large_text else 40, speaker.is_empty())
-	ink("E   /   A", Vector2(1480, 848), 25, GOLD)
+	var button := "Y" if not Input.get_connected_joypads().is_empty() else "E"
+	ink(button, Vector2(1480, 848), 25, GOLD)
 	paint(MOTH, Vector2(1480, 807), Vector2(41, 36), GOLD)

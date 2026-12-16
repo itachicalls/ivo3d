@@ -1,0 +1,23 @@
+IVO AND THE GLASS ORCHARD
+Third-person edition | Windows x64 | Playtest build
+
+Extract the whole folder, then double-click IVO.exe. Leave IVO.pck next to
+it. No installation, account or Godot editor is required.
+
+Begin with Enter. Turn the page with E, Space or left click. Tab skips
+the current exchange. Follow the moths to the first arch.
+
+Move: WASD or arrows. Look: mouse. Zoom: wheel. Walk: Ctrl.
+Leap: Space. Hold for height. Listen and enter doors: E.
+Hold the lantern: X or left mouse. Let go to recover soot.
+Raise the cloak: Q or right mouse. Strike: F. Throw a shard: R.
+Once learned: Space again in the air for Moth Burst; Shift for Sentence.
+Esc opens the book: controls, settings, pressed pages and cloak threads.
+The Controls page also lists controller inputs.
+
+Fruit marks your return point. Continue restores the last room or fruit,
+not the precise spot where you left. Begin again replaces this edition's
+checkpoint after confirmation. Discovered ending titles remain.
+
+This edition keeps saves under %APPDATA%\IVO-3D. It does not use the
+original game's save. See licenses for recording, font and engine credits.

@@ -21,6 +21,16 @@ index = root / 'docs' / 'inventory.csv'
 index.parent.mkdir(exist_ok=True)
 snapshot = archive / 'working-tree.zip'
 digest = lambda data: hashlib.sha256(data).hexdigest()
+if '--verify' in sys.argv[3:]:
+    with index.open(newline='', encoding='utf8') as f, zipfile.ZipFile(snapshot) as z:
+        expected = {r['path']: r['sha256'] for r in csv.DictReader(f)}
+        if sorted(expected) != files or sorted(z.namelist()) != files:
+            raise RuntimeError("File list changed since the snapshot")
+        for name, sha in expected.items():
+            if digest(z.read(name)) != sha or digest((source / name).read_bytes()) != sha:
+                raise RuntimeError(f"Content changed: {name}")
+    print(f"Verified {len(files)} files against original inventory and independent archive.")
+    sys.exit(0)
 rows = []
 contact = []
 with zipfile.ZipFile(snapshot, 'x', zipfile.ZIP_DEFLATED, compresslevel=1) as z:

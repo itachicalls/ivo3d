@@ -1,0 +1,47 @@
+# Ivo and the Glass Orchard · 3D
+
+Standalone third-person Windows playtest. This directory is a separate Git repository. The project, assets and saves do not depend on the 2D project.
+
+## Play
+
+Run `build\Ivo-3D-Windows\IVO.exe` or extract `build\Ivo-3D-Windows.zip` before launching. Keep all files together. See `PLAY.txt` for controls. Begin at the Conservatory, listen to Maren, follow the moths and use E at the east arch. Return to the hearth after each country; the mural and the Loom-Moth change with the story.
+
+Windows saves: `%APPDATA%\IVO-3D\orchard-v1.json` plus previous `.bak` and `options.cfg`. Continue resumes at a fruit or a room entrance. Begin again keeps ending history, not the previous route. No 2D save conversion. Use `-- --qa` when running tests; each test gets process-local scratch saves.
+
+## Source and build
+
+Open `game/project.godot` in Godot 4.7 stable (Forward+). The repository includes all required GLBs and original art and recordings. Build products, review images and the import cache are local, not committed.
+
+```powershell
+Godot_v4.7-stable_win64_console.exe --headless --path game --import
+Godot_v4.7-stable_win64_console.exe --path game
+.\tools\package.ps1
+python -m zipfile -c build/Ivo-3D-Windows.zip build/Ivo-3D-Windows
+```
+
+Windows export requires 4.7 stable Windows x86_64 release templates. Close any running build before replacing or archiving it. The included preset exports all runtime resources (including chapters loaded by name) and excludes `qa/*`. The Windows EXE is unsigned. Build on a local machine; no hosted service is required. `licenses/` and `game/assets/audio/credits.json` travel with the build.
+
+For art changes, use desktop Python with NumPy and Pillow. `python -B tools/cast_build.py --proof` generates cast GLBs, shader brush and a review image. Run Blender 5 with `--background --factory-startup --python-exit-code 1 --python tools/keeper.py -- --proof` for the keeper. Use the checked-in GLBs for routine development; reimport after regeneration. `game/atelier/` builds dimensional objects, terrain and memory surfaces. `game/scenery/` composes the atmosphere, plant geometry, wings and horizon. `game/run/` owns room lifecycle, attention, speech and profiles, separate from `player/`, `combat/`, `cast/`, `book/` and `chapters/`.
+
+## Reproduce checks
+
+Run from the repository root in PowerShell. Expect explicit PASS markers, not just an exit code from a frame cap.
+
+```powershell
+$godot = 'Godot_v4.7-stable_win64_console.exe'
+foreach ($case in 'campaign','shared','tended','story','menu','crossing','grove','flood','ascent') {
+    $suite = if ($case -in 'shared','tended') { 'mercy' } else { $case }
+    & $godot --headless --path game --fixed-fps 60 --quit-after 65000 --script "res://qa/$suite.gd" -- --qa "--$case"
+    if ($LASTEXITCODE -ne 0) { throw "$case failed" }
+}
+& $godot --path game --fixed-fps 60 --disable-vsync --resolution 1280x720 --quit-after 1850 -- --qa --tour
+& $godot --headless --main-pack "$PWD/build/Ivo-3D-Windows/IVO.pck" --fixed-fps 60 --quit-after 1800 --script "$PWD/tools/pack_check.gd" -- --qa
+```
+
+## Production records
+
+* `docs/RECONSTRUCTION.md` — original archaeology, preservation, adaptations and gaps. Includes spoilers.
+* `docs/inventory.csv` — original file inventory, dimensions and hashes.
+* `docs/PRODUCTION.md` — art, engineering, roadmap and acceptance criteria.
+* `docs/ROOM_API.md` — contracts between chapter authors and the runtime.
+* `docs/LOG.md` — current evidence, deviations and next work.

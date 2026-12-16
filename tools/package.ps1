@@ -6,7 +6,7 @@ param([string]$Godot = $env:GODOT)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $root 'game'
-$build = Join-Path $root 'build'
+$build = Join-Path $root 'build\Ivo-3D-Windows'
 $licenses = Join-Path $root 'licenses'
 
 if (-not $Godot) {
@@ -37,17 +37,19 @@ foreach ($notice in 'CREDITS.txt', 'Cormorant-OFL.txt', 'Godot-MIT.txt') {
     Copy-Item -LiteralPath (Join-Path $licenses $notice) -Destination $dest -Force
 }
 Copy-Item -LiteralPath $credits -Destination $dest -Force
+Copy-Item -LiteralPath (Join-Path $root 'PLAY.txt') -Destination $build -Force
 
-# Only refresh these two generated files; never mistake a previous export for a new one.
-$outputs = 'IVO.exe', 'IVO.pck' | ForEach-Object { Join-Path $build $_ }
-foreach ($file in $outputs) {
-    if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
-}
-& $editor --headless --path $game --export-release 'Windows Desktop' '../build/IVO.exe' | Out-Host
+# Keep the last playable build intact if the editor fails mid-export.
+$staging = Join-Path $root ('build\export-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $staging | Out-Null
+$output = Join-Path $staging 'IVO.exe'
+$outputs = 'IVO.exe', 'IVO.pck' | ForEach-Object { Join-Path $staging $_ }
+& $editor --headless --path $game --export-release 'Windows Desktop' $output | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Windows export failed (exit $LASTEXITCODE)." }
 foreach ($file in $outputs) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) {
         throw "Missing or empty export: $file"
     }
 }
-Write-Host "Windows x64 release: $build. Keep the EXE, PCK, runtime DLLs and licenses together."
+Move-Item -Path "$staging\*" -Destination $build -Force
+Write-Host "Windows x64 build: $build. Keep the EXE, PCK, runtime DLLs and licenses together."

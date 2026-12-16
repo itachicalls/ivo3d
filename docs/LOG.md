@@ -1,0 +1,31 @@
+# Production record · Windows campaign playtest 01
+
+2026-12-15 · Godot 4.7 stable, Forward+, Windows x64, RTX 5070. Local build, not a commercial release candidate. Commands in `README.md`.
+
+## Completed — preservation and reconstruction design
+
+Original revision `61f481e` is unchanged. Full Git bundle verified. `python tools/archive.py "../mobile game" "../IVO-archive-61f481e" --verify` matched all 970 files (945 tracked and 25 existing untracked UIDs) against the inventory and separate ZIP after development. Ignored caches and builds are outside that set. Local backups share a disk with both projects.
+
+## Implemented — game
+
+* Conservatory prologue and evolving returns; Descent, Glade, Tombs, Bridge and Pear; Weir, Nave, Loft and Choir; Ink, Ribs, Salt, Nursery and Canopy. Original story beats, optional objects, pressed pages, six verbs, two Choir outcomes and three Canopy resolutions. Persistent companion, gallery and return crossing.
+* Blender-built articulated keeper, two-link leg solve, moving cloak and lantern. 3D cast, fear behaviors, calming/striking, guard, shard, rebound, wind, vines and rings. Camera-relative movement, orbit, zoom, swept camera arm and dialogue focus. Fruit checkpoints, revision, health, soot, cloak progression, menu, settings, journal, ending history and dedicated save/backup files.
+* Scenic meshes, painted horizons, fog, shadows, stylized water and silverpoint-to-solid materials. Some story props are reliefs. Original recordings have regional crossfades, localized cues, surface footsteps, hush and mix controls.
+* Adaptations: the Canopy offers a woven walking path and deliberate confirmation at the low turn. Hear all panes before darkening one. The Pear entrance requires Cinder for return so a dark bridge cannot strand a player. Checkpoints refill health and soot. Encounters, timings and layouts have changed. The keeper uses a joint hierarchy with procedural IK, not a skin-weighted cinematic rig. No claim of identical line or mechanic parity.
+
+## Tested — input runs versus staged coverage
+
+* Three fresh headless campaigns at 60 Hz, each from Begin into both credit pages, all 15 rooms, no injected progression, teleporting, manual refills or disabling enemies. Spoken: 25,971 ticks, 24 door crossings, three calms, one syllable. Shared: 26,826 ticks, true verse, four calms, two syllables. Tended: 23,151 ticks, four calms, two syllables, deliberate turn and 138 ticks of light. Zero revisions. Both summit runs used the in-game woven path. Scripts read world state and advance dialogue quickly; these are not human completion times.
+* `story`: two assisted 15-room circuits, 1,018 checks, 107 save reads, pages and branches; uses placement, direct callbacks, accelerated dialogue and boss damage. `menu`: keyboard and simulated controller, credits, settings, pause, prologue and Continue. `grove`: entire Orchard outbound and home. `crossing`: intentional fall and recovery, pause, mirrors, birth and return. `flood`: partial light failure, reflections, both bell launches. `ascent`: isolated late crossings with room starts, Moth Burst and ordinary enemies dismissed.
+* Rendered every room at 1280×720. Fixed Credits adjusting music volume, washed-out paving, obstructing arches, checkpoint/glint overlap and white bloom artifacts. Disabled global glow; retained local sources. A sampled pass reported 72–177 draws and ~0.35–1.39 million rendered primitives per gameplay frame. Scripted shots are not frame pacing measurements.
+* Windows EXE launched with Vulkan. A separate pack test loaded 15 rooms from `IVO.pck` without the QA scripts. The first checker quit before mixer cleanup; it exited cleanly after allowing the final audio callbacks to finish. ZIP integrity and contents verified. Full input campaigns ran against the project, not the Windows executable.
+
+## In progress — refinement
+
+Repeated arches, tile edges and long straight approaches still read as modular stages. Vary distant architecture, ground the high ledges more organically, inspect reliefs from behind and check feet and camera on fast reversals. A late burst bypasses the short Weir gap but not the longer one. Continue after a saved ending allows revisiting the eye; confirm that policy before locking saves.
+
+## Planned — release gates
+
+1. Full wind-and-jump summit without silk, all optional detours, interrupted encounters and physical controller. Fresh human runs for pacing, difficulty, camera comfort and comprehension.
+2. Headphone and speaker listening at normal speed. Profile frame times, swap stalls and memory through repeated visits on representative hardware. Check a second clean Windows machine.
+3. Verify original artwork and recording rights, third-party notices, packaging and signing before any public release. No publication, mobile certification or storefront submission.

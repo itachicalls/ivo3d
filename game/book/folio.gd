@@ -32,14 +32,9 @@ const CONTROLS := [
 	["Listen", "E", "Y"],
 	["Pause", "Esc", "Start"],
 ]
-const STORIES := {
-	"orchard": "Once there was a field, and the field had a girl in it.\nShe would not come in when the lamps were lit.",
-	"aviary": "The birds knew what to call her, and would not say it.\nBirds are polite about what they love.",
-	"ink": "I wrote the day down so it could not leave.\nThe ink would not dry.",
-	"ribs": "If I do not breathe out, it is still that evening.",
-	"salt": "I practiced goodbye on a chair.\nThe chair was better at it.",
-	"nursery": "I drew her smaller. I drew her quieter.\nNone of them would come in either.",
-	"canopy": "Sister, if you are reading this, you held the lamp longer than I asked.\nLet it be said. I am ready to hear it wrong.",
+const VERBS := {
+	"moth_burst":"Moth Burst", "pendulum":"Pendulum", "sentence":"Sentence",
+	"quiet":"Quiet Step", "parry":"Glass Parry", "lend":"Lend",
 }
 const MUSIC := [
 	"And Then We Rest", "In This Moment", "Memories Of Stone", "Penumbra",
@@ -234,12 +229,19 @@ func _body() -> void:
 			var text: String = RANKS[id][1] if id in RANKS else "One thread for each stitch."
 			ink(text, Vector2(800, 731), emph, GOLD, true, 1270)
 		"pages":
-			paint("props/pressed_page", Vector2(800, 241), Vector2(133, 154))
+			var verbs := PackedStringArray()
+			for key in VERBS:
+				if _flags.get(key, false):
+					verbs.append(VERBS[key])
+			ink("Syllables   %d       ·       Kept   %d       ·       Felled   %d" % [
+				int(_flags.get("syllables",0)), int(_flags.get("calmed",0)),
+				int(_flags.get("shattered",0))], Vector2(800,188), 32, GOLD)
+			ink("   ·   ".join(verbs), Vector2(800,230), 31, SILVER, true, 1240)
+			paint("props/pressed_page", Vector2(800, 288), Vector2(70, 81))
 			var text := "No pages pressed yet."
 			if not _pages.is_empty():
-				var page := str(_pages[_paper])
-				text = STORIES.get(page.trim_prefix("page_"), page)
-			passage(text, Vector2(800, 401), Vector2(1270, 191), emph + 6, true)
+				text = str(_pages[_paper])
+			passage(text, Vector2(800, 416), Vector2(1270, 171), emph + 6, true)
 			if _pages.size() >= 7:
 				ink("Seven pages. A bedtime story, left unfinished so the night could not end.",
 					Vector2(800, 529), 32, GOLD, true, 1230)
