@@ -1,6 +1,8 @@
 extends Node
 
 const Flight := preload("res://combat/flight.gd")
+const Liquid := preload("res://atelier/liquid.gd")
+const Stitch := preload("res://chapters/home_stitch.gd")
 const SEED_Z := [-6.5,-22.5,-38.5]
 const PEAR := Vector3(0,0,-24)
 const HEART := Vector3(0,0,-20.9)
@@ -20,6 +22,9 @@ var splinter:Flight
 var shadow:OmniLight3D
 var fall := 0.0
 var brood := false
+var sap: Liquid
+var petals: Array[Node3D] = []
+var ripeness := 0.0
 
 func build(s) -> void:
 	w = s
@@ -108,6 +113,7 @@ func _chapel() -> void:
 	w.checkpoint(Vector3(0,0,-5))
 	shell = w.prop("pear",PEAR,8.7)
 	pulse = w.light(PEAR+Vector3(0,3.3,2.5),"ff9855",2.3,9)
+	_kernel()
 	for i in 2:
 		w.bank(Vector3(5.8,1.25*(i+1),-17.5-5.5*i),Vector2(4.9,5.0))
 		w.glint(Vector3(5.8,2.15+i*1.25,-16-i*5))
@@ -127,7 +133,54 @@ func _chapel() -> void:
 	splinter.hide()
 	shadow = w.light(PEAR,"ff6956",0,2.5)
 	if count == 3:
+		ripeness = 1.0
 		_open()
+
+func _kernel() -> void:
+	sap = Liquid.new()
+	w.add_child(sap)
+	sap.prepare(Liquid.SAP)
+	for i in 8:
+		var plate := Stitch.new()
+		var line := PackedVector3Array()
+		var prev := PackedVector3Array()
+		var length := 2.41+0.23*cos(i*2.6)
+		for j in 25:
+			var t := j/24.0
+			var width := 0.045*(1-t)+0.57*pow(maxf(0,sin(PI*t)),0.72)
+			var spine := Vector3(0,length*t,-0.233*sin(t*PI))
+			line.append(spine-Vector3.BACK*0.009)
+			var row := PackedVector3Array()
+			for k in 9:
+				var x := (k-4)*0.25
+				row.append(spine+Vector3(x*width,0,0.24*width*absf(x)))
+				if j and k:
+					var dye := Color("663347").lerp(Color("d58d4e"),0.16+0.32*t+absf(x)*0.33)
+					plate.panel(prev[k-1],prev[k],row[k],row[k-1],dye,0.14)
+			if j and j%4==0:
+				for k in [0,8]:
+					plate.wire([line[j-3],row[k]],0.009,Stitch.GOLD,0.22)
+			prev = row
+		plate.wire(line,0.026,Stitch.GOLD,0.48)
+		for j in 5:
+			var u := j*4+3
+			plate.bead(line[u],0.048,0.082,Stitch.WICK,0.53,true)
+		petals.append(plate.hang(w,"Sepal",HEART+Vector3.BACK.rotated(Vector3.UP,i*TAU/8)*0.37))
+	_bloom(0)
+
+func _bloom(dt: float) -> void:
+	ripeness = move_toward(ripeness,count/3.0,dt*0.34)
+	var opened := smoothstep(0.65,1.0,ripeness)
+	shell.get_node("carving").set_instance_shader_parameter("unfurl",opened)
+	for i in petals.size():
+		var angle := i*TAU/8
+		var spread := 0.1+0.14*ripeness+opened*(1.12+0.13*sin(i*2.4))
+		petals[i].basis = Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,spread)
+	var source := PEAR+Vector3(0,3.73,2.44)
+	var landing := HEART+Vector3(0.19,1.05,0.1)
+	sap.visible = count>0 and not w.cinder
+	if sap.visible:
+		sap.sample(source,landing,fposmod(w.time*0.47,1),0.118,0.58)
 
 func _reflect(i:int, announce:=true) -> void:
 	count += 1
@@ -221,6 +274,7 @@ func tick(dt:float) -> void:
 	if w.room == "bridge":
 		_spans(dt)
 		return
+	_bloom(dt)
 	var beat := sin(w.time*(1.3 if count==3 else 2.2+count*1.3))
 	shell.scale = Vector3(1+beat*0.016,1-beat*0.012,1+beat*0.016)
 	pulse.light_energy = 2.0+beat*0.55+0.18*count

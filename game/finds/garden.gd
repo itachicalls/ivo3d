@@ -3,6 +3,9 @@ extends "res://finds/margin.gd"
 const ORDER := [1,2,0]
 const ROOST := Vector3(4.82,1.07,-11.57)
 const FORK := Vector3(7.87,2.6,-47.68)
+const Liquid = preload("res://atelier/liquid.gd")
+var rain: Liquid
+var drips: Array[Liquid] = []
 var bells := []
 var lamps := []
 var notes := 0
@@ -18,6 +21,10 @@ func build() -> void:
 		leave("score",Vector3(3.8,0,1.2))
 		var frame := Stitch.new()
 		var rail := Vector3(5,3.6,-5.5)
+		rain = Liquid.new()
+		add_child(rain)
+		rain.prepare()
+		rain.hide()
 		frame.wire([rail+Vector3.BACK*4.5,rail+Vector3.FORWARD*4.5],0.08,Stitch.BRONZE)
 		for side:float in [-1,1]:
 			var top := rail+Vector3.BACK*side*4.5
@@ -31,6 +38,12 @@ func build() -> void:
 			frame.wire([foot+Vector3.UP*3.6,foot+Vector3.UP*(h+0.83)],0.025,Stitch.GOLD)
 			var bell = w.prop("bell",foot+Vector3.UP*h,0.92)
 			bells.append(bell)
+			var drip := Liquid.new()
+			add_child(drip)
+			drip.prepare()
+			drips.append(drip)
+			frame.bead(foot+Vector3.UP*0.038,0.314,0.026,Color("306478"),0.24,true,18)
+			frame.hoop(foot+Vector3.UP*0.052,Vector3.RIGHT*0.32,Vector3.BACK*0.32,0.021,Stitch.GOLD)
 			lamps.append(w.light(foot+Vector3.UP*h,"efbd66",0.34,2.4))
 			mark(foot,0.5)
 			w.hit(bell,ring.bind(i),2.45)
@@ -132,6 +145,12 @@ func tick(dt:float) -> void:
 	if tender:
 		_guide(dt)
 	if not bells.is_empty():
+		var n := int(showing/1.68)
+		rain.visible = showing>=0 and n<3
+		if rain.visible:
+			var bell: Node3D = bells[ORDER[n]]
+			var point := bell.position+Vector3.UP*0.88
+			rain.sample(Vector3(5.04,3.58,point.z),point,(showing-n*1.68)/1.64,0.074,0.44)
 		if notes < 3 and w.near(Vector3(5,0,-5.5),5.0):
 			w.hint("Strike the bells from highest to lowest." if owns("score") else "Find the score at the end of the rail.")
 		for i in 3:
@@ -144,3 +163,6 @@ func tick(dt:float) -> void:
 			var angle := 0.016*sin(w.time*2+i) + 0.29*peal[i]*sin(18.0*peal[i])
 			bell.rotation.z = 0.0 if still else angle
 			bell.position = eye - bell.basis.y*0.83
+			var lip := bell.position+Vector3.BACK*0.117
+			var u := fposmod(w.time*0.31+i*0.37,1)
+			drips[i].sample(lip,Vector3(5,0.065,lip.z),u,0.039,0.34)

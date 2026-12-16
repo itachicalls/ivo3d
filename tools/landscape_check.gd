@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func _check() -> void:
 	var orchard := load("res://scenery/orchard.gd") as GDScript
+	var stage := load("res://run/stage.gd") as GDScript
 	if not orchard.can_instantiate():
 		quit(1)
 		return
@@ -23,8 +24,9 @@ func _check() -> void:
 		var size: Array = dimensions[id]
 		var room = orchard.new()
 		root.add_child(room)
-		room.build(id, size[0], size[1], size[2])
-		room.dress(Vector3.ZERO, Vector2(mini(14, size[1]), size[0]))
+		var extension: float = stage.CHANNEL_LENGTH if id in stage.CROSSINGS else 0.0
+		room.build(id, size[0], size[1], size[2], extension)
+		room.dress(Vector3.ZERO, Vector2(mini(14, size[1]), size[0]+extension))
 		await process_frame
 		var tris := 0
 		var batches := 0
@@ -43,4 +45,5 @@ func _check() -> void:
 		print(id, ": ", batches, " surfaces, ", tris, " triangles")
 		assert(batches >= 6 and batches <= 7 and tris < 170000)
 		room.free()
+	print("LANDSCAPE_OK ",dimensions.size()," rooms including ",stage.CROSSINGS.size()," full-length extensions")
 	quit()

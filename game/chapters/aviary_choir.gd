@@ -85,7 +85,7 @@ func build(s, reflection: Callable, chime: Callable) -> void:
 	ring = Swing.new(s, RING, LANDING, true)
 	s.light(Vector3(0, 6, -61), "75dbc8", 1.5, 6)
 	if over:
-		_fold()
+		_leave_perch(true)
 	elif _dark("lamp") or _dark("keeper"):
 		pressure = 1
 
@@ -192,7 +192,7 @@ func _end_song(true_verse: bool) -> void:
 	_bind_windows()
 	_clear_attacks()
 	w.foes.quiet_all()
-	_fold()
+	_leave_perch(false)
 	var audio = w.get_tree().get_first_node_in_group("ivo_audio")
 	if audio:
 		audio.hush(5.0)
@@ -210,10 +210,9 @@ func _pendulum() -> void:
 	w.note("Lantern Pendulum  ·  Leap to grasp a ring of gold. Leap again to let go.", 6)
 
 
-func _fold() -> void:
-	chorister.rotation.x = 0.28
-	ember.light_energy = 0.25
-	w.cast.mood(chorister, "kept")
+func _leave_perch(settled: bool) -> void:
+	ember.hide()
+	w.resolve_scene("chorister",chorister,w.f.get("aviary_true",false),settled)
 
 
 func _clear_attacks() -> void:

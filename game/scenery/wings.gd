@@ -26,7 +26,8 @@ var _mirror: Vector3
 var _bottom: float
 
 
-func grow(id: String, length: float, edge: float, rise: float, side: float, air: Brush, leaves: Brush) -> void:
+func grow(id: String, climb: float, edge: float, rise: float, side: float, air: Brush, leaves: Brush, extension := 0.0) -> void:
+	var length := climb+extension
 	room = id
 	_edge = edge
 	_side = side
@@ -36,11 +37,20 @@ func grow(id: String, length: float, edge: float, rise: float, side: float, air:
 	_bottom = minf(0, rise) - 7.0
 	_rng.seed = id.hash() + int(side) * 713
 	var pitch := 7.4 if id in ["conservatory", "pear", "glade", "nursery", "canopy"] else 6.4
+	# Give the larger wings room to breathe. Widen the span of the
+	# arches with the spacing, rather than clipping out distant towers.
+	if extension>0:
+		pitch = {"descent":11.8,"loft":9.1,"salt":8.65,"ribs":8.2,"ink":7.6}.get(id,pitch)
 	var count := ceili((length + 21.0) / pitch) + 1
 	for i in count:
 		var z := 9.0 - i * pitch + side * 1.73
-		var progress := clampf(-z / length, 0.0, 1.0)
-		var p := Vector3(edge + 5.9, progress * rise, z)
+		var progress := clampf(-z / climb, 0.0, 1.0)
+		# Open a view beyond the wings in alternating bays. The river widens
+		# at the last crossing, leaving room for its flanking machinery.
+		var bay := 2.8 + 2.6*sin(side*1.8-z*0.105)
+		if extension>0:
+			bay += 6.25*smoothstep(climb-14,climb+9,-z)
+		var p := Vector3(edge + 5.9 + bay, progress * rise, z)
 		match id:
 			"conservatory":
 				_arcade(p - X * 1.3, pitch, 6.8, IRON)
@@ -68,7 +78,7 @@ func grow(id: String, length: float, edge: float, rise: float, side: float, air:
 			"nursery":
 				_nursery(p + Vector3(_r(-0.9, 2.8), _r(-2.1, 2.1), 0), i)
 			"canopy":
-				if progress < 0.94 and _rng.randf() < 0.81:
+				if -z < length-9.0 and _rng.randf() < 0.81:
 					_silk(p + X * (progress * 5.0 + _r(-1.2, 3.4)) + Z*_r(-1.4, 1.4), progress)
 		if id in ["bridge", "weir", "nave", "loft", "choir", "ribs", "ink"] and _rng.randf() < 0.43:
 			_belfry(p + Vector3(_r(8, 21), _r(-1.2, 8.0), _r(-4, 4)))
@@ -89,7 +99,8 @@ func _glint(p: Vector3, diameter: float, color: Color) -> void:
 func _candle(p: Vector3, s := 1.0) -> void:
 	tube([p, p + Y * 0.35*s, p + Y * 0.38*s], [0.11*s, 0.094*s, 0.018*s], BONE)
 	var wick := p + Y * 0.51*s
-	bead(wick, 0.059*s, 0.16*s, FIRE, 3.7, false, 6)
+	tube([p+Y*0.37*s,p+Y*0.434*s,p+Y*0.497*s,p+Y*0.6*s,p+Y*0.736*s],
+			[0.009*s,0.062*s,0.069*s,0.038*s,0.001],FIRE,7,3.71,1.0)
 	_glint(wick, 1.7*s, FIRE)
 	pools.append(wick)
 

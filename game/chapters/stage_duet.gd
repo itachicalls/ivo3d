@@ -41,24 +41,16 @@ func place(s, at: Vector3) -> void:
 	add_child(signs)
 	tell = signs.tell()
 	if w.f.get("parry" if salt else "draft_done", false):
-		_rest(w.f.get("rehearsal_kept" if salt else "draft_kept", false))
+		_rest(w.f.get("rehearsal_kept" if salt else "draft_kept", false),true)
 	else:
 		w.hit(body, _hit, 2.7)
 
 
-func _rest(kept: bool) -> void:
+func _rest(kept: bool, settled := false) -> void:
 	done = true
 	tell.hide()
 	glow.light_energy = 0.12 if salt else (1.25 if kept else 0.0)
-	if salt:
-		body.rotation.x = 0.36
-		body.scale.y *= 0.78
-		for mesh in body.find_children("*", "GeometryInstance3D", true, false):
-			mesh.transparency = 0.55
-	elif kept:
-		body.rotation.x = 0.0
-	else:
-		body.hide()
+	w.resolve_scene("rehearsal" if salt else "draft",body,kept,settled)
 
 
 func _settle(kept: bool) -> void:
@@ -72,7 +64,6 @@ func _settle(kept: bool) -> void:
 		w.sound("flower", at)
 	else:
 		w.sound("glass_fall", at)
-	signs.burst(at, Signs.GOLD if kept else Signs.PEARL, 2.6)
 	resolved.emit(kept)
 
 
@@ -114,7 +105,8 @@ func tick(dt: float) -> void:
 	var height := absf(feet.y - home.y)
 	feet.y = home.y
 	if done:
-		if not salt and body.visible:
+		if not salt and body.visible and w.parting.done:
+			glow.position = body.position + Vector3.UP*1.62
 			_aim(feet)
 		return
 	# A revision must not put a live attack on the checkpoint. Neither the

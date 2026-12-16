@@ -1,5 +1,28 @@
 # Production record · Windows cinematic edition
 
+## Spillways · longer crossings and encounter performances
+
+2026-12-16 · Separate Windows x64 playtest `build/Ivo-3D-Spillways/`, based on Rainkeeper `1d68766`. The seven countries, 15 room IDs, story gates, ending predicates and v1 profile remain. The old package is untouched. The read-only archive check matched all 970 original 2D files.
+
+### Implemented
+
+* The six outward arches and the eye move a combined 422 m farther along the travel axis. This is layout distance, not a playtime estimate. The Sapworks offers a high series of jumps or a low route past nests, a lamp-driven span and a moving rake. The Tidemill has a weight-driven ferry, breakers and a moving transfer. The Counterprint turns Sentence across the path, then asks the player to read the hanging drops. The Listening Stacks reward Quiet or a timed crossing between bells. The Last Footlight asks for a pair of returns at each mark. The Night Mobile carries a keeper who has lent her leap. The High Exhale reverses the wind over drifting roots; the walking path still reaches the eye.
+* New fruit append after existing anchors. The boss retry remains Canopy index 5. Mechanisms persist as `sap_sluice`, `counterprint`, `footlight_0`, `footlight_1` and `night_mobile`. A wrong press resets the local sequence. A returned call persists individually. Old arrival points and the near routes home remain available. Close other 3D versions before playing; do not rely on older executables to resolve new checkpoint indices.
+* The Registrar unbinds into pages and a closing ledger. The Chorister lifts off and sheds feathers. The Rehearsal leaves a whole or split mask. The Draft offers a hand or disperses. The Prompter is lifted by the fly lines. Movement can relinquish the camera; loading restores the aftermath, not the performance or a second reward. Falls now follow the reaching portrait into water or loose pages. Fatal hits and Still pages keep the quick retry.
+* New carved furniture and props, wider scenery bays, supported landing silhouettes, sleeker memory strands, breathing lamps, candle runs, bell rain, ice drips, ink, root-wheel sluices and the unfolding Pear. The opening follows sap from a cracked fruit into a petalled catchment. Lamp heat lowers the cabinet seal into a puddle with embedded gilding; striking leaves chips. A detached bead keeps falling when heat is withdrawn.
+
+### Tested
+
+* `PACK_ROUTES_OK 17` with the released PCK, external drivers and disposable saves. Three fresh input campaigns reached credits with zero revisions: Spoken 37,812 ticks, Shared 38,667, Tended 31,176. These drivers know the routes and advance speech quickly. The first two used the walking path. Assisted story checks: 1,020 assertions, 107 reads, both Choir outcomes and three endings. Also passed 150 discovery checks, 31 combat checks, 223 moving joints, 484 loaded grip frames, menus, legacy saves, summit death, retry, Continue and victory.
+* `WAYS_OK` starts at the new landings, then steers by input. Coverage includes the low fork, ferry pause, intentional fall and recall, incorrect press, unguarded bell contact, the double-bell backswing, a missed call, Continue with one answer, mid-crossing saves, single-jump mobile and unassisted High Exhale. `SPILLWAYS_OK` stages interactions and samples real game time: 81 headless checks; 135 with 27 captures on Vulkan. Inspected the fall HUD, Registrar framing, occluding grass, amber surface seam, seal deformation and puddle topology, then retested after corrections.
+* `CINEMA_OK`: 28 moving beats across six passages, accessible replay and title return. `TOUR_OK 15`: staged approaches on an RTX 5070 at 1280×720, 111–482 draws and 409,700–1,085,534 primitives per gameplay sample. Ink had the highest draw count. These fixed-step captures are not frame-rate measurements. Landscape: 6–7 surfaces, peak 154,068 triangles under the 170,000 limit. Atelier: 40 carvings, including native grip sockets. Scenery smoke: zero failures.
+* `PACK_OK` via Godot 4.7 against the exported PCK, both headless and Vulkan: 15 rooms and 15 film sets. The separate Windows EXE loaded its main scene and title assets under Vulkan and exited with code 0. Verbose startup reported an optional Vulkan layer lookup and RGB8 → RGBA8 texture conversions. Only the external pack checks are counted as gameplay coverage. ZIP integrity verified, SHA-256 `94262C96165A630B4D71C9DAA1BCAEDCE76E7A44D605D36DC7B3FED82E1BDD6F`.
+* Local `review/IVO-Spillways.mp4`: 30 seconds of in-engine footage cut from the two rendered drivers, including the ferry, both falls, wax, ledger, mask and flight. These are staged tests with live simulation, not a continuous playthrough or a real-time performance benchmark. Verified 1,800 decoded frames at 1280×720, 60 fps and 48 kHz stereo. The video and test code are separate from the download.
+
+### Open release work
+
+Human difficulty, comfort and audio feedback; uninterrupted no-silk and all-object runs; profiling on lower-end hardware; clean-machine testing, rights review and signing. The local Windows playtest is unsigned and has not been published.
+
 ## Rainkeeper · traversal and response
 
 2026-12-16 · Separate Windows package `build/Ivo-3D-Rainkeeper/`, based on `5845a8e`. The earlier build remains available. Same 3D profile schema; no new required flags or changes to the 2D project.

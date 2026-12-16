@@ -1,5 +1,5 @@
 IVO AND THE GLASS ORCHARD
-Rainkeeper | Expanded edition | Windows x64 | Unsigned build
+Spillways | Expanded edition | Windows x64 | Unsigned build
 
 Extract the whole folder, then double-click IVO.exe. Leave IVO.pck next to
 it. No installation, account or Godot editor is required.
@@ -34,7 +34,15 @@ No object collection is required for any ending.
 Listen to the Rainkeeper beyond the bells with the gardener's scale in
 your pocket. In Ink, watch the Quillback's pens. Jump its line or quiet
 it with light. A rose wash at the screen edge points toward a hit.
-Still pages keeps the damage cue without the camera kick or swing pan.
+Still pages keeps the damage cue without the camera kick, swing pan,
+wax close-up or long fall. It also keeps the view on Ivo during exits.
+
+Look for gold rosettes on the old landings. The first new crossing
+is the Sapworks, at the end of the Descent. The high path takes a series
+of leaps; the low one passes through the nests. They meet at a seed.
+On moving platforms, stand over the rosette until the cradle stops.
+Silver strands mark unfinished paths. Wait for a solid surface to land.
+At the summit, the flower can lay a walking path through both gusts.
 
 A gold moth marks a calmed ally. Ivo's shards fly gold, incoming glass
 is rose-red, and a successful glass parry sends back a mint-green shard.
@@ -47,6 +55,8 @@ withdraw down the roots or take the door home without losing a phase.
 
 This edition keeps saves under %APPDATA%\IVO-3D. It does not use the
 original game's save. It shares progress with the previous 3D edition.
-Close earlier editions before playing. Back up orchard-v1.json and its
-.bak file before switching versions or choosing Begin again.
+Close earlier editions before playing. Continue works with earlier 3D
+checkpoints. Older builds do not know the extra return points. Back up
+orchard-v1.json and its .bak file before switching versions or choosing
+Begin again.
 See licenses for recording, font and engine credits.

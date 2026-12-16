@@ -251,6 +251,11 @@ func gesture(actor_node: Node3D, action: String, amount: float) -> void:
 		rig.action = action
 		rig.amount = 0.0 if action == "idle" else clampf(amount, 0.0, 1.0)
 
+func unwrite(actor_node: Node3D, amount: float, material: int) -> void:
+	var rig := _company.get(actor_node.get_instance_id()) as Rig
+	if rig:
+		rig.dye.set_shader_parameter("unwrite",Vector2(amount, material))
+
 
 func joint(actor_node: Node3D, key: String) -> Vector3:
 	if not is_instance_valid(actor_node):
@@ -405,6 +410,12 @@ func _body(r: Rig) -> void:
 		"reach": pitch += 0.075 * r.amount
 		"offer": twist -= 0.078 * r.amount
 		"release": pitch -= 0.053 * r.amount
+		"unmask":
+			twist += 0.31*r.amount
+			roll -= 0.08*r.amount
+		"soar":
+			shift.y -= 0.051*sin(PI*r.amount)
+			pitch += 0.21*sin(PI*r.amount)-0.15*r.amount
 		"listen": roll += 0.024 * r.amount
 	if r.hit:
 		# Rock around the existing hip/keel pivot before solving the feet.
@@ -467,6 +478,10 @@ func _look(r: Rig) -> void:
 		"offer": nod += 0.091 * r.amount
 		"release": nod -= 0.162 * r.amount
 		"reach": nod -= 0.056 * r.amount
+		"soar":
+			neck -= 0.4*r.amount
+			nod -= 0.24*r.amount
+		"unmask": nod -= 0.31*r.amount
 	var throat := Vector3(neck, yaw * 0.42, tilt * 0.28)
 	if r.hit:
 		# The face hangs back for the first frame, then outruns the chest.
@@ -706,9 +721,7 @@ func _arms(r: Rig) -> void:
 				Vector3(0, -0.27, 1), Vector3.DOWN, r.strike)
 		elif r.kind == "borrower":
 			_reach(r, side, s, r.strike)
-		elif r.kind in ["rehearsal", "draft_daughter"] and r.handle.scale.y >= 0.95:
-			# The duet signals the dash with a root lean. The collapsed
-			# salt figure also leans, but must leave its hands at rest.
+		elif r.kind in ["rehearsal", "draft_daughter"] and r.amount<=0.0:
 			_reach(r, side, s, smoothstep(0.045, 0.24, r.handle.rotation.x))
 		if r.amount > 0.0:
 			_direct(r, side, s)
@@ -740,6 +753,15 @@ func _direct(r: Rig, side: String, s: float) -> void:
 				_present(r, side, Vector3(0.21, -0.71, 0.72), Vector3(-0.28, 0.12, 1),
 					Vector3(-0.24, 0.16, 1), Vector3(-0.18, 1, 0), a)
 		"reach": _reach(r, side, s, a)
+		"unmask":
+			# The reflection holds the lamp in her left fist. Keep it below
+			# the face while the empty palm draws the porcelain forward.
+			if s<0:
+				_present(r,side,Vector3(-0.67,-0.67,0.48),Vector3(0.17,-0.29,1.0),
+						Vector3(0.08,-1,0.19),Vector3(1,0,0.13),a)
+			else:
+				_present(r,side,Vector3(0.67,-0.25,0.71),Vector3(-0.61,0.94,0.28),
+						Vector3(-0.35,1,0.13),Vector3(-1,0,-0.3),a)
 		"speak":
 			if s > 0.0:
 				var phrase := 0.31 + 0.091 * sin(r.clock * 4.2) + 0.053 * sin(r.clock * 6.7)
@@ -817,6 +839,8 @@ func _secondary(r: Rig, dt: float) -> void:
 		"mask_gull": frequency = 7.4
 		"mantis": frequency = 5.6
 		"heron", "chorister": frequency = 2.41
+	if r.action=="soar":
+		frequency += 5.68*r.amount
 	r.wing += dt * frequency * (1.0 + 0.34 * r.draw + 0.19 * r.gait - 0.29 * r.calm)
 	for side in SIDES:
 		var s := -1.0 if side == "l" else 1.0
@@ -847,6 +871,10 @@ func _secondary(r: Rig, dt: float) -> void:
 				span += 0.16 * r.draw * sin(phase * 1.64)
 			fold = -0.096 * r.draw - 0.067 * r.strike
 			tip = 0.032 * lag + r.draw * (0.13 + 0.11 * lag) + 0.16 * r.strike
+			if r.action=="soar":
+				span = lerpf(span,1.25+0.72*beat,r.amount)
+				tip = lerpf(tip,0.39*lag-0.29*beat,r.amount)
+				fold -= (0.12+0.15*lag)*r.amount
 		if r.hit:
 			# One wing spills air; the other catches the fall. The long
 			# primaries continue through the change of stroke at the wrist.

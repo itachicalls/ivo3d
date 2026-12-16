@@ -2,6 +2,14 @@ extends Node3D
 
 const Attention = preload("res://run/attention.gd")
 const Pockets = preload("res://book/pockets.gd")
+const Mill = preload("res://ways/mill.gd")
+const Press = preload("res://ways/press.gd")
+const Theatre = preload("res://ways/theatre.gd")
+const CROSSINGS := {"descent":Mill,"loft":Mill,"ink":Press,"ribs":Press,
+	"salt":Theatre,"nursery":Theatre,"canopy":preload("res://ways/wind.gd")}
+const CHANNEL_LENGTH := 65.0
+var crossing
+var parting
 const MARGINS := {"descent":"garden","glade":"garden","weir":"ferry","ink":"blotter",
 	"ribs":"drawer","salt":"curtain","nursery":"balance","canopy":"thread",
 	"tombs":"traces","bridge":"traces","pear":"traces","nave":"traces",
@@ -33,6 +41,7 @@ var toast := ""
 var expiry := 0.0
 var immunity := 0.0
 var low := -6.0
+var plunge
 
 func setup(game, id:String, script:Script) -> void:
 	g = game
@@ -55,6 +64,10 @@ func setup(game, id:String, script:Script) -> void:
 		margin = load("res://finds/%s.gd" % MARGINS[room]).new()
 		add_child(margin)
 		margin.setup(self)
+	if room in CROSSINGS:
+		crossing = CROSSINGS[room].new()
+		add_child(crossing)
+		crossing.build(self)
 	reset()
 	if f.get("cinder_following", false):
 		_companion(p.position - p.facing + Vector3.RIGHT * 0.85)
@@ -62,7 +75,9 @@ func setup(game, id:String, script:Script) -> void:
 func open(length:float, width:float=18, rise:float=0) -> void:
 	far_end = Vector3(0,rise,-length)
 	low += minf(0, rise)
-	scenery.build(room, length, width, rise)
+	# Returning with Cinder still puts us on the old shore. Only the
+	# outward door, the scenery and the playable channel move downstream.
+	scenery.build(room,length,width,rise,CHANNEL_LENGTH if room in CROSSINGS else 0.0)
 
 func bank(at:Vector3, size:Vector2, memory:=false) -> StaticBody3D:
 	if not memory:
@@ -217,16 +232,20 @@ func hurt(from:Vector3) -> void:
 		foes.fx.burst(p.global_position + Vector3.UP * 0.93,foes.fx.ROSE,0.66,direction)
 	if g.hp <= 0:
 		revise()
-		set_physics_process(true)
 	else:
 		save()
 
-func _physics_process(dt:float) -> void:
-	# Fatal damage suspends tick immediately. Keep only the pose and marks
-	# alive under the revision fade, without advancing input or encounters.
-	if g.mode == "revision":
+func revision(dt:float, seconds:float) -> float:
+	# The same clock drives the portrait, impact, camera and blackout.
+	# A fatal hit on land keeps its fast retry and existing recoil.
+	var delay := 0.0
+	if plunge:
+		delay = 0.72
+		plunge.sample(dt,seconds)
+	else:
 		p.model.pose(dt,0.0,p.velocity.y,p.is_on_floor(),false,false,0.0,p.soot)
 		foes.fx.tick(dt)
+	return delay
 
 func busy() -> bool:
 	return g.mode != "play"
@@ -234,12 +253,20 @@ func busy() -> bool:
 func revise() -> void:
 	if not busy():
 		f.deaths += 1
+		if g.hp>0 and not g.book.options.reduced_motion:
+			plunge = preload("res://player/plunge.gd").new()
+			add_child(plunge)
+			plunge.begin(self)
+			g.book.hud(-1,0,"")
+			g.book.chapter("")
 		sound("revise")
 		save()
 		g.revise()
 
 func reset() -> void:
-	set_physics_process(false)
+	if plunge:
+		plunge.finish()
+		plunge = null
 	var backward:bool = g.profile.backward
 	var at := far_end if backward else start
 	var index:int = g.profile.anchor
@@ -255,6 +282,8 @@ func reset() -> void:
 		chapter.retry()
 	if margin:
 		margin.retry()
+	if crossing:
+		crossing.retry()
 
 func _companion(at:Vector3) -> void:
 	cinder = actor("cinder",at,1.22)
@@ -270,7 +299,17 @@ func born(at:Vector3) -> void:
 		sound("birth",at)
 		g.audio.region(room,f)
 
+func resolve_scene(role:String, figure:Node3D, kept:bool, settled:=false) -> void:
+	parting = preload("res://cast/parting.gd").new()
+	add_child(parting)
+	parting.start(self,role,figure,kept,settled)
+
 func perform(dt:float) -> void:
+	art.breathe(dt,p.position,p.velocity if not busy() else Vector3.ZERO)
+	if parting:
+		parting.advance(dt)
+		if not busy():
+			parting.frame()
 	cast.tick(dt)
 	# A doorway is a frame, never a wall over the keeper's face.
 	var eye:Vector3 = p.camera.global_position
@@ -300,6 +339,8 @@ func perform(dt:float) -> void:
 func _collect() -> void:
 	for i in fruit.size():
 		var item := fruit[i]
+		if not item.visible:
+			continue
 		var radius := smoothstep(0.38,1.45,p.position.distance_to(item.get_meta("rest")))
 		item.scale = Vector3.ONE*lerpf(0.05,0.85,radius)
 		item.position.y = item.get_meta("rest").y + 0.36*radius
@@ -345,11 +386,20 @@ func tick(dt:float) -> void:
 	chapter.tick(dt)
 	if margin and not busy():
 		margin.step(dt)
+	if crossing and not busy():
+		crossing.step(dt)
 	if not busy():
 		foes.tick(dt)
 	if not busy():
 		actions.tick(dt)
 	if not busy():
 		perform(dt)
+		if parting and parting.framed:
+			# Return the interaction layer with control of the lens. Do
+			# not spend the duration of an unlock notice under the shot.
+			if time<expiry:
+				expiry += dt
+			g.book.hud(-1,0,"")
+			return
 		var show_note := time < expiry and meter < 0
 		g.book.hud(g.hp,p.soot,toast if show_note else prompt,meter)

@@ -210,6 +210,8 @@ func _scene(dt:float) -> void:
 	else:
 		stage.perform(dt)
 		p.focus(point,0 if point==Vector3.INF or book.options.reduced_motion else focus)
+		if stage.parting and not (release and focus==0):
+			stage.parting.frame()
 	if release and focus == 0:
 		if cinema.take:
 			book.speech("","")
@@ -220,6 +222,8 @@ func _scene(dt:float) -> void:
 		then = Callable()
 		mode = "play"
 		p.enabled = true
+		if stage.parting:
+			stage.parting.frame()
 		stage.actions.block_until = stage.time + 0.25
 		if action.is_valid():
 			action.call()
@@ -259,8 +263,9 @@ func _physics_process(dt:float) -> void:
 		return
 	match mode:
 		"out","revision":
-			book.fade(smoothstep(0,0.32,elapsed))
-			if elapsed >= 0.36:
+			var fade_time:float = elapsed-stage.revision(dt,elapsed) if mode=="revision" else elapsed
+			book.fade(smoothstep(0,0.32,fade_time))
+			if fade_time >= 0.36:
 				if mode == "revision":
 					hp = 4
 					stage.reset()

@@ -3,6 +3,7 @@ extends Node3D
 ## All motion, including the wind in the meadow, follows the Set's clock.
 
 const Brush := preload("res://scenery/brush.gd")
+const Liquid := preload("res://atelier/liquid.gd")
 const GRAIN := preload("res://atelier/heartwood.png")
 const RELIEF := preload("res://scenery/relief.png")
 const LEAVES := preload("res://scenery/herbarium.png")
@@ -26,6 +27,10 @@ var captives: Array[Node3D] = []
 var shards: Array[MeshInstance3D] = []
 var splinter_origins := PackedVector3Array()
 var sounded := false
+var sap: Liquid
+var pool: MeshInstance3D
+var touch := Vector3.ZERO
+var struck := false
 
 
 func build(s, key: String) -> void:
@@ -111,9 +116,26 @@ func sample(dt: float, t: float, _beat: int, _age: float) -> void:
 			var shock := sin(impact * 13.0) * exp(-impact * 2.7)
 			_swing(t, 0.047 * shock)
 			_splinters(t)
+			# The lens follows a single bead out of the fracture. Pull focus
+			# through the suspended chips to the reflection in the catchment.
+			var u_drop := (t-1.42)/2.42
+			var start := pods[0].transform*_skin(0.994,0,0.006)
+			sap.sample(start,touch,u_drop,0.064,0.46)
+			pool.set_instance_shader_parameter("basin",clampf((u_drop-0.66)/0.34,0,1))
+			var follow := smoothstep(1.58,3.12,t)
+			var bead: Vector3 = sap.drop.position if sap.drop.visible else touch
+			var center := Vector3(0.04,1.87,0.07).lerp(bead,smoothstep(1.43,2.38,t))
+			center = center.lerp(touch,smoothstep(0.6,0.66,u_drop))
+			center.y += 0.07*smoothstep(0.66,0.85,u_drop)
 			eye = Vector3(0.39 - 0.59 * u, 1.85 + 0.17 * u, 2.83 - 0.46 * u)
-			film.look(eye, Vector3(0.04, 1.87, 0.07), 39, eye.distance_to(Vector3(0, 1.93, 0.14)), 0.111)
+			eye = eye.lerp(touch+Vector3(-0.35,0.56,1.16),follow)
+			# The translucent drop does not write depth. Stop down as it
+			# comes clear of the fruit so its edge stays sharp in free fall.
+			film.look(eye,center,39-4*follow,eye.distance_to(center),0.095-0.081*follow)
 			_cue(t, 1.37, "glass_fall")
+			if u_drop>=0.66 and not struck:
+				struck = true
+				film.cue("glint")
 
 
 func _cue(t: float, at: float, sound: String) -> void:
@@ -255,6 +277,14 @@ func _meadow() -> void:
 	for i in grass.instance_count:
 		var z := 6.5 - 37.0 * pow(rng.randf(), 1.84)
 		var x := rng.randf_range(-1, 1) * clampf(5.8 - z * 0.68, 2.1, 16.0)
+		if take=="crack":
+			# Leave a physical clearing for the bowl and the dipping lens.
+			# Preserve the seed sequence so the surrounding orchard matches.
+			var offset := Vector2(x+0.13,z-0.64)
+			if offset.length()<2.17:
+				offset = offset.normalized()*(2.17+offset.length()*0.54)
+				x = offset.x-0.13
+				z = offset.y+0.64
 		var size := rng.randf_range(0.78, 1.29) + maxf(-z, 0.0)*0.024
 		var mat := Basis(Y, rng.randf()*TAU).scaled(Vector3(size, _stalk_height(x, z), size))
 		grass.set_instance_transform(i, Transform3D(mat, Vector3(x, _ground(x, z), z)))
@@ -382,6 +412,22 @@ func _swing(t: float, kick: float) -> void:
 
 
 func _break_glass() -> void:
+	touch = Vector3(0.012,_ground(0,0.18)+0.087,0.18)
+	sap = Liquid.new()
+	add_child(sap)
+	sap.prepare(Liquid.SAP)
+	pool = Liquid.glass(self,Color(0.64,0.29,0.114,0.91))
+	pool.position = touch-Y*0.054
+	pool.scale = Vector3(0.58,0.048,0.47)
+	pool.sorting_offset = -0.32
+	var rim := Brush.new()
+	for i in 22:
+		_sepal(rim,i)
+	rim.hoop(touch-Y*0.037,X*0.51,Z*0.42,0.025,Color("592c37"),0.0,96,10)
+	rim.hoop(touch-Y*0.016,X*0.506,Z*0.424,0.008,GOLD,0.19,96,8)
+	rim.hoop(touch-Y*0.031,X*0.535,Z*0.448,0.004,GOLD,0.21,96)
+	_show(self,rim.bake(),"wood")
+	film.light(touch+Vector3(0.24,0.36,-0.1),"ff9948",0.43,1.11)
 	var fissure := Brush.new()
 	var angle := -0.28
 	for j in 48:
@@ -402,9 +448,38 @@ func _break_glass() -> void:
 	_show(pods[0], fissure.bake(), "fracture")
 	for j in splinter_origins.size():
 		var chip := Brush.new()
-		var w := rng.randf_range(0.003, 0.014)
+		var w := rng.randf_range(0.007, 0.021)
 		chip.tube([-Y*w, Vector3.ZERO, Y*2.5*w], [0.0001,w,0.0001], Color("ffcc70"), 4, 3.4)
 		shards.append(_show(pods[0], chip.bake(), "wood"))
+
+
+func _sepal(rim: Brush, index: int) -> void:
+	# The catchment is a carved flower. Curve each leaf both ways, with
+	# one engraved gold rib leading back to the continuous lip.
+	var ray := X.rotated(Y,index*TAU/22)
+	var across := ray.cross(Y)
+	var root := touch+ray*Vector3(0.509,0,0.421)-Y*0.037
+	var reach := ray*(0.238+0.046*cos(8.61*index))+Y*(0.062-0.047*ray.z+0.026*sin(index*1.7))
+	var vein := PackedVector3Array()
+	var bronze := Color("6e3541") if index%2 else Color("9f5131")
+	for i in 13:
+		var t := i/12.0
+		var curl := sin(PI*t)
+		var axis := root+reach*t+Y*(0.064*curl*t)+across*0.022*curl
+		var span := 0.005+0.109*pow(maxf(0.0,sin(PI*(0.18+t*0.82))),0.65)
+		var normal := across.cross(reach+Y*(0.064*(curl+t*PI*cos(PI*t)))).normalized()
+		vein.append(axis+normal*0.003)
+		for j in 7:
+			var s := (j-3)/3.0
+			var n := rim.vertices.size()
+			rim.vertices.append(axis+span*s*(across+normal*s*0.26))
+			rim.normals.append((normal-across*s*0.52).normalized())
+			rim.pigments.append(bronze.lerp(GOLD,0.37*pow(absf(s),5)+t*0.23))
+			rim.finish.append(Vector2(0.08+0.12*t,0))
+			if i and j:
+				rim.indices.append_array(PackedInt32Array([n-8,n-1,n,n-8,n,n-7]))
+	rim.wire(vein,0.0024,GOLD,0.36)
+	rim.bead(vein[-1],0.008,0.009,GOLD,0.49,false,10)
 
 
 func _seam(batch: Brush, v: float, a: float, end: float, b: float, width: float) -> void:
@@ -417,16 +492,13 @@ func _seam(batch: Brush, v: float, a: float, end: float, b: float, width: float)
 func _splinters(t: float) -> void:
 	for i in shards.size():
 		var age := t - 1.64 - i * 0.039
-		var once := age < 1.1
-		if not once:
-			age = fposmod(age, 2.5)
 		var chip := shards[i]
 		chip.visible = age >= 0 and age < 0.92
 		if not chip.visible:
 			continue
 		chip.position = splinter_origins[i] + Vector3(sin(i*53.7)*0.29, 0.13, 0.31)*age - Y*age*age*1.53
 		chip.rotation = Vector3(i + 5*age, i*2 + 3*age, i*7 - 9*age)
-		chip.scale = Vector3.ONE * (1.0 if once else 0.31) * (1.0 - smoothstep(0.45, 0.95, age))
+		chip.scale = Vector3.ONE * (1.0 - smoothstep(0.63, 0.95, age))
 
 
 func _glasshouse() -> void:

@@ -134,6 +134,9 @@ func _arrive(room: String) -> void:
 
 func _door(at: Vector3, room: String) -> void:
 	await _move(at)
+	if g.stage.room=="loft":
+		_start("cross the tide mill",3300)
+		await preload("res://qa/way_driver.gd").new().cross(g,_fail)
 	_start("open " + room)
 	Input.action_press("listen")
 	await process_frame

@@ -12,7 +12,7 @@ const BENDS := [0.0, 1.1, 2.4, 3.6, 4.0, 2.5, 1.0, -0.5, -2.0,
 	-1.0, 0.5, 2.0, 3.5, 2.0, 0.5, -1.0, -2.0, -1.0, 0.0]
 const TURN := Vector3(-6.65, 0, -4.35)
 const SWING := Vector3(6.35, 0, -4.5)
-const EYE := Vector3(0, HIGH, -110.5)
+const EYE := Vector3(0, HIGH, -174.5)
 const LEAF := Vector3(-9.6, 11.6, -49)
 const SPOKEN := [
 	["", "The voice comes home to the throat.", "end_voice"],
@@ -147,6 +147,8 @@ func _watcher() -> void:
 func _summit() -> void:
 	# The near lip coincides with the eighteenth step.
 	w.bank(Vector3(0, HIGH, -109.3), Vector2(18, 14))
+	_spool(Vector3(-3.2, HIGH, -113))
+	w.bank(EYE + Vector3.BACK*1.2, Vector2(18, 14))
 	var painting = Stitch.new()
 	painting.closed_eye()
 	eye = painting.hang(self, "Eye", EYE)
@@ -154,7 +156,7 @@ func _summit() -> void:
 	add_child(breath)
 	breath.place(w,EYE,eye,_choose)
 	offer_eye()
-	w.door(Vector3(6.7, HIGH, -109), "conservatory", "Return to the Conservatory")
+	w.door(EYE + Vector3(6.7, 0, 1.5), "conservatory", "Return to the Conservatory")
 
 func offer_eye() -> void:
 	w.forget(eye)
@@ -335,7 +337,7 @@ func tick(dt: float) -> void:
 		_whisper("hint_gust", "Her attention is weather. Hold %s and the cloak sheds it. Leap in the lull." % ("LT" if pad else "Q"))
 	elif feet.z < -68 and feet.z > -73 and feet.x < 6.35 and w.f.get("pendulum", false):
 		w.hint("The gold ring on the right carries you over the last wind.")
-	elif feet.z < -101 and feet.y > HIGH - 1.5:
+	elif feet.z < EYE.z + 8.0 and feet.y > HIGH - 1.5:
 		_whisper("hint_eye", "Listen, and the voice comes home. Or, if the world has been quieted, listen and let it go.")
 
 

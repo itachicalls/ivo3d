@@ -59,6 +59,7 @@ func step(dt:float) -> void:
 	time += dt
 	age += dt
 	shot.sample(dt,time,beat,age)
+	art.breathe(dt)
 	cast.tick(dt)
 
 func look(eye:Vector3, target:Vector3, fov:=38.0, focus_distance:=0.0, blur:=0.15) -> void:

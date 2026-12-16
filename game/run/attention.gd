@@ -19,6 +19,12 @@ func forget(node) -> void:
 			if not is_instance_valid(group[i].node) or group[i].node == node:
 				group.remove_at(i)
 
+func beam_progress(node: Node3D) -> float:
+	for entry in entries.light:
+		if entry.node==node:
+			return entry.amount
+	return 0.0
+
 func score(node, reach:float, cone:float) -> float:
 	if not is_instance_valid(node) or not node.is_visible_in_tree():
 		return INF

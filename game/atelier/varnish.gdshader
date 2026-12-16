@@ -3,6 +3,9 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 instance uniform float weight = 1.0;
 instance uniform float charge = 0.0;
+instance uniform float soften = 0.0;
+instance uniform float unfurl = 0.0;
+instance uniform vec3 ember = vec3(0.0,1.0,1.0);
 instance uniform vec4 footprint = vec4(0.0);
 uniform sampler2D strokes : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D original : source_color, filter_linear_mipmap, repeat_disable;
@@ -29,6 +32,28 @@ float wash(vec2 p) {
 void vertex() {
 	point = VERTEX;
 	local_n = NORMAL;
+	if (UV.x>9.5) {
+		float h = UV.y*3.35;
+		float flicker = 0.043*sin(ember.x*9.31)+0.027*cos(ember.x*14.1);
+		VERTEX.y += UV.y*ember.y*((0.56+flicker)*ember.z-1.0);
+		VERTEX.x += h*h*ember.y*0.022*sin(ember.x*7.3-h*2.4);
+	}
+	if (soften > 0.0) {
+		// The whole seal settles as one piece. Limit local sag to the lip:
+		// neighbouring columns must never pass through one another.
+		float lip = 1.0-smoothstep(0.12,0.47,point.y);
+		float flow = soften*lip;
+		float fold = 0.5+0.5*cos(36.0*point.x+0.62*sin(13.0*point.x));
+		VERTEX.y -= flow*(0.018+0.053*fold);
+		VERTEX.x *= 1.0+0.19*flow;
+		VERTEX.z += flow*(0.012+0.021*fold);
+		VERTEX.y -= 0.74*soften*max(point.y-0.48,0.0);
+	}
+	if (unfurl > 0.0 && UV.x>6.5 && UV.x<7.5) {
+		float seam = smoothstep(0.0,0.18,point.z)*sin(clamp((point.y-0.09)/0.74,0.0,1.0)*3.14159);
+		VERTEX.x += smoothstep(-0.035,0.035,point.x)*0.21*unfurl*seam-0.105*unfurl*seam;
+		VERTEX.z += 0.029*unfurl*seam;
+	}
 }
 
 void fragment() {
@@ -166,6 +191,17 @@ void fragment() {
 	}
 	dye *= 1.0 + tooth * (terrain ? 0.12 : 0.19);
 	light += dye * (heat + 0.046) * ao;
+	if (finish==10.0) {
+		dye = vec3(1.0,0.64,0.18);
+		light = vec3(3.4,2.1,0.7)*ember.z;
+	}
+	if (soften>0.0) {
+		float pool = 1.0-smoothstep(0.06,0.59,point.y);
+		float glaze = soften*(0.38+0.62*pool);
+		dye = mix(dye,vec3(0.64,0.041,0.013),glaze*0.55);
+		rough = mix(rough,0.13,smoothstep(0.04,0.66,glaze));
+		light += vec3(1.0,0.18,0.028)*glaze*(0.12+edge+0.14*tooth);
+	}
 	if (weight <= 0.58) {
 		// An unfinished weaving, never the triangulation of the cliff.
 		// Trace the landing twice; let the threads unravel below its lip.
@@ -174,13 +210,19 @@ void fragment() {
 		float stitch = abs(abs(border - 0.105) - 0.064);
 		float seam = (1.0-smoothstep(0.012,0.025+min(fwidth(border),0.035),stitch))
 				* smoothstep(-0.12,-0.03,point.y);
-		float warp = point.x * 3.5 + point.z * 1.6 + sin(3.0*point.z)*0.3;
-		float weft = point.z * 2.4 - point.x * 1.9 + sin(3.0*point.x)*0.25;
-		vec2 thread = abs(fract(vec2(warp,weft) + 0.46*point.y + 0.053*tooth) - 0.5);
-		float lace = min(thread.x,thread.y);
-		float taper = smoothstep(-0.94,0.0,point.y + 0.14*tooth);
-		if (seam < 0.32 && lace > (0.026 + 0.18*weight)*taper) { discard; }
-		float mark = 0.26*edge + 0.25*taper + 0.18*tooth;
+		// Weave only the top sheet. Seeing the pattern repeated on every
+		// buried stone turns a distant crossing into a flickering white slab.
+		float weave = 1.17*point.x + 0.09*sin(4.7*point.x);
+		float bow = 0.69*point.z + 0.085*sin(4.3*point.z);
+		vec2 thread = abs(fract(vec2(weave+bow,weave-bow)+0.5)-0.5);
+		float aa = clamp(fwidth(weave)+fwidth(bow),0.002,0.14);
+		float knot = 1.0-smoothstep(0.045,0.11,max(thread.x,thread.y));
+		float width = 0.016 + 0.17*weight + 0.05*knot;
+		float stitch_light = width/(width+0.37*aa);
+		float taper = smoothstep(-0.035,0.0,point.y);
+		if (seam < 0.32 && min(thread.x,thread.y) > (width + 0.33*aa)*taper) { discard; }
+		if (taper < 0.1 && seam < 0.32) { discard; }
+		float mark = (0.24*edge + 0.28*taper + 0.13*tooth + 0.23*knot)*max(stitch_light,seam);
 		dye = vec3(0.22,0.34,0.51) * (0.19 + mark);
 		light = mix(vec3(0.28,0.56,0.65),vec3(0.95,0.74,0.45),seam)
 				* (0.065 + mark + weight*0.65 + seam*0.32);

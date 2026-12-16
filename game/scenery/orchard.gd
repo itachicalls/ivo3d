@@ -64,7 +64,8 @@ static func _mipped(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-func build(room: String, length: float, width: float, rise: float) -> void:
+func build(room: String, climb: float, width: float, rise: float, extension := 0.0) -> void:
+	var length := climb + extension
 	if not _herbarium:
 		_herbarium = _mipped("res://scenery/herbarium.png")
 		_relief = _mipped("res://scenery/relief.png")
@@ -91,8 +92,10 @@ func build(room: String, length: float, width: float, rise: float) -> void:
 		"waterline": recipe[1], "tall": 1.0 if room == "nave" else 0.0, "canopy": room == "canopy",
 		"sun": sun, "sun_color": Color(recipe[4]),
 	}
-	_light(recipe, _paint(CYCLORAMA, panorama), length, rise, key_angles, wet)
-	_shafts(sun, Color(recipe[4]), length, rise, width)
+	# The added routes follow the *top* of the climb. Keep the original
+	# pools of stage light over the desk, the archive and the duet.
+	_light(recipe, _paint(CYCLORAMA, panorama), climb, rise, key_angles, wet)
+	_shafts(sun, Color(recipe[4]), length, rise, width, climb)
 	var pool_mat := _paint(UNDERTOW, panorama.merged({
 		"deep": Color(recipe[5]),
 		"wash": load(BG % ("water_aviary" if wet else "mist_pool")),
@@ -108,7 +111,7 @@ func build(room: String, length: float, width: float, rise: float) -> void:
 	var leaves := Brush.new()
 	for side: float in [-1.0, 1.0]:
 		var wing := Wings.new()
-		wing.grow(room, length, width * 0.5, rise, side, sparks, leaves)
+		wing.grow(room, climb, width * 0.5, rise, side, sparks, leaves, extension)
 		var shell := wing.bake()
 		var main := _show("East" if side > 0 else "West", shell, pigment)
 		main.scale.x = side
@@ -125,7 +128,7 @@ func build(room: String, length: float, width: float, rise: float) -> void:
 	var dust := Color("a0f7ec") if wet else Color("ffd89d")
 	for i in int(length * 1.4):
 		var z := _rng.randf_range(-length - 9, 8)
-		var p := Vector3(_rng.randf_range(-width, width), -z * rise / length + _rng.randf_range(-3, 10), z)
+		var p := Vector3(_rng.randf_range(-width, width), clampf(-z/climb,0,1)*rise + _rng.randf_range(-3, 10), z)
 		sparks.halo(p, _rng.randf_range(0.045, 0.15), dust, _rng.randf_range(0.12, 0.81))
 	_show("Pollen", sparks.bake(), _paint(BREATH, {}), false).extra_cull_margin = 3.0
 	_trim_mesh = _show("Selvedge", null, _paint(LEAVES, {"herbarium": _herbarium, "channel": 0.0}))
@@ -150,7 +153,7 @@ func _show(label: String, mesh: Mesh, mat: Material, shadow := true) -> MeshInst
 	return node
 
 
-func _shafts(sun: Vector3, hue: Color, length: float, rise: float, width: float) -> void:
+func _shafts(sun: Vector3, hue: Color, length: float, rise: float, width: float, climb: float) -> void:
 	var beams := Brush.new()
 	var strength := 0.063
 	if _room in ["canopy", "nursery", "bridge"]:
@@ -159,7 +162,7 @@ func _shafts(sun: Vector3, hue: Color, length: float, rise: float, width: float)
 		strength = 0.047
 	var z := -_rng.randf_range(6.0, 10.0)
 	while z > -length - 5.0:
-		var foot := Vector3(_rng.randf_range(-0.33, 0.33)*width, -z*rise/length-2.6, z)
+		var foot := Vector3(_rng.randf_range(-0.33, 0.33)*width, minf(-z/climb,1)*rise-2.6, z)
 		var span := _rng.randf_range(17.5, 23.0)
 		var center := foot + sun * span*0.5
 		beams.halo(center, _rng.randf_range(2.4, 4.3), hue, span)

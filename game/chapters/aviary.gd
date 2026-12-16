@@ -1,6 +1,7 @@
 extends Node
 
 const Choir = preload("aviary_choir.gd")
+const Liquid = preload("res://atelier/liquid.gd")
 const WARM = "ffc48a"
 const WATER = "71e1d1"
 const HOLD = 4.6
@@ -237,9 +238,13 @@ func _reflection(z: float, depth: float) -> void:
 	var target := Node3D.new()
 	target.position = center + Vector3.UP * 0.55
 	w.add_child(target)
+	var rain := Liquid.new()
+	w.add_child(rain)
+	rain.prepare()
 	reflections.append({
 		"floor": floor_piece, "target": target, "reach": depth * 0.5 + 3.8,
 		"cage": cage, "mirror": mirror, "held": 0.0, "charge": 0.0,
+		"rain":rain, "phase":fposmod(z*0.241,1.0),
 		"flame": w.light(center + Vector3.UP * 5.05, WARM, 1.1, 4.5),
 		"pool": w.light(center + Vector3.UP * 0.5, WATER, 0.2, 4.4),
 	})
@@ -271,13 +276,20 @@ func _water(dt: float, lantern: String) -> void:
 		w.art.remember(r.floor, 1.0 if r.held > 0 else r.charge * 0.57)
 		var lent: float = 1.0 if r.held > 0 else r.charge
 		var flash := 0.5 + 0.5 * sin(w.time * 19.0) if r.held > 0 and r.held < 1.3 else 1.0
-		r.flame.light_energy = 1.2 - 0.9 * lent
+		r.flame.light_energy = (1.2 - 0.9 * lent)*(1.0+0.064*sin(w.time*11.32+at.z))
 		r.pool.light_energy = 0.18 + 1.55 * lent * flash
 		var sway := sin(w.time * 1.32 + at.z) * 0.08 * (1.0 - lent)
 		r.cage.rotation.z = sway
 		r.cage.position.x = sin(sway) * 3.15
 		r.mirror.position.x = r.cage.position.x
 		r.mirror.rotation.z = -sway
+		# The same light that arrests the reflection also arrests the
+		# drop in midair. No visual shortcut changes the floor threshold.
+		r.cage.get_node("carving/Wickfire").draft = 1.0-0.49*lent
+		r.mirror.get_node("carving/Wickfire").draft = 0.75+0.48*lent
+		r.phase = fposmod(r.phase+dt*(1-lent)*0.39,1.0)
+		var point: Vector3 = r.cage.position+Vector3(0.29,0,0.34)
+		r.rain.sample(point,Vector3(point.x,0.03,point.z),r.phase,0.097,1.14)
 
 
 func _bell(at: Vector3, travel := 0.0) -> void:

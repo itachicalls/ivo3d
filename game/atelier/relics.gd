@@ -1,4 +1,4 @@
-extends "hand.gd"
+extends "fittings.gd"
 ## One carving per kind. The same mesh is instanced at every visit to a room.
 
 var painting := ""
@@ -30,9 +30,12 @@ func carve(kind: String, art: Texture2D) -> ArrayMesh:
 		"ink_desk": _desk()
 		"nursery_crib": _crib()
 		_:
-			if not art:
+			if kind in FITTINGS:
+				fitting(kind)
+			elif not art:
 				return null
-			_relief(kind, art.get_size().aspect())
+			else:
+				_relief(kind, art.get_size().aspect())
 	return bake()
 
 
@@ -371,9 +374,13 @@ func _candle(p: Vector3, h: float) -> void:
 		cord([p+(d*0.134+Y*0.669)*h,p+(d*0.155+Y*0.613)*h,end],0.028*h,0.011*h,wax)
 		bead(end,Vector3(0.021,0.038,0.021)*h,wax,MATTE,0.0,6)
 	cord([p+Y*h*0.62,p+Y*h*0.751],0.009*h,0.008*h,IRON)
-	turn(p,[Vector2(0.702,0)*h,Vector2(0.744,0.051)*h,Vector2(0.812,0.055)*h,
-		Vector2(0.913,0.029)*h,Vector2(1,0)*h],FLAME,GLASS,1.85,10)
-	bead(p+(Y*0.793+Z*0.046)*h,Vector3(0.024,0.065,0.013)*h,MILK,GLASS,1.37,8)
+	# A small opaque coal inside the translucent flame. Store distance from
+	# the wick in UV.y, including when mounted in a cage or on the desk.
+	var first := vertices.size()
+	turn(p,[Vector2(0.702,0)*h,Vector2(0.744,0.032)*h,Vector2(0.812,0.036)*h,
+		Vector2(0.913,0.017)*h,Vector2(1,0)*h],MILK,10,0,14)
+	for i in range(first,vertices.size()):
+		finishes[i].y = (vertices[i].y-p.y)/h-0.702
 
 
 func _cage() -> void:
@@ -543,25 +550,45 @@ func _moth(p: Vector3, scale: float, paint: Color) -> void:
 func _seal() -> void:
 	var red := Color("ab2944")
 	var center := Y*0.299
-	turn(center,[Vector2(-0.048,0),Vector2(-0.037,0.217),Vector2(0,0.243),Vector2(0.037,0.206),
-		Vector2(0.048,0.0)],red,MATTE,0.037,32,Z)
+	# Give the boss a rounded shoulder and concentric rings of vertices.
+	# A triangle fan from the rim to the moth folds across the hot wax.
+	var profile := [Vector2(-0.048,0),Vector2(-0.046,0.128),Vector2(-0.037,0.217),
+		Vector2(-0.023,0.236),Vector2(0,0.243),Vector2(0.023,0.232),Vector2(0.037,0.206)]
+	for j in range(9,-1,-1):
+		var t := j*0.1
+		profile.append(Vector2(0.048-0.009*t*t,0.206*t))
+	turn(center,profile,red,MATTE,0.037,64,Z)
 	var border := PackedVector3Array()
-	for i in 72:
-		var a := TAU*i/72
+	for i in 128:
+		var a := TAU*i/128
 		border.append(center + (X*cos(a)+Y*sin(a))*(0.23+0.011*sin(11*a))+Z*0.032)
-	cord(border,0.024,0.024,red.lightened(0.06),MATTE,0.0,8,true)
-	hoop(center+Z*0.043,X*0.195,Y*0.195,0.005,GOLD)
+	cord(border,0.024,0.024,red.lightened(0.06),MATTE,0.0,12,true)
+	hoop(center+Z*0.043,X*0.195,Y*0.195,0.005,GOLD,METAL,0.023,72)
 	for i in 3:
 		var p := center + X*(i-1)*0.127 - Y*(0.23 if i==1 else 0.18)
 		cord([p,p-Y*(0.082+i*0.029)],0.024,0.008,red)
 		bead(p-Y*(0.082+i*0.029),Vector3(0.012,0.021,0.012),red)
-	for s in [-1,1]:
-		for i in 5:
-			var a := Vector3(s*(i+1)*0.029,1,0.033*sin(i*2.0))
-			var b := Vector3(s*i*0.029,1,0.033*sin((i-1)*2.0))
-			quad(center+Y*0.14+X*i*s*0.01-Z*0.037,center+Y*0.14+X*(i+1)*s*0.01-Z*0.037,
-				a,b,tint(Color("9b4d5d"),0.19))
+	for s: float in [-1,1]:
+		# A pleat continues down the back of the seal. Subdivide in the
+		# direction the heat runs so the cloth does not stretch into spikes.
+		for i in 8:
+			var dye := Color("993445").lerp(Color("64172b"),0.29+0.16*cos(i*1.7))
+			var a := _pleat(s,i,0)
+			var b := _pleat(s,i+1,0)
+			for j in range(1,17):
+				var c := _pleat(s,i+1,j)
+				var d := _pleat(s,i,j)
+				quad(a,b,c,d,dye)
+				a = d
+				b = c
 	_moth(center+Z*0.053,1.09,Color("e34c60"))
+
+
+func _pleat(side: float, across: int, row: int) -> Vector3:
+	var t := row/16.0
+	var u := across/8.0
+	var pleat := sin(u*PI*3+0.37*t)
+	return Vector3(side*u*(0.05+0.092*t),0.437+0.563*t,-0.029+0.021*pleat*t)
 
 
 func _paper(u: float, v: float) -> Vector3:
@@ -609,9 +636,9 @@ func _desk() -> void:
 	_candle(Vector3(0.278,0.763,-0.092),0.26)
 	turn(Vector3(-0.348,0.756,0.187),[Vector2(0,0.058),Vector2(0.068,0.074),
 		Vector2(0.102,0.036),Vector2(0.125,0.051)],BRASS,METAL)
-	cord([Vector3(-0.34,0.77,0.18),Vector3(-0.32,0.773,0.312),Vector3(-0.328,0.342,0.311)],
-		0.046,0.008,Color("cb693b"),METAL,0.31)
-	bead(Vector3(-0.328,0.332,0.311),Vector3(0.019,0.039,0.019),FLAME,METAL,0.19)
+	cord([Vector3(-0.34,0.77,0.18),Vector3(-0.32,0.773,0.291),
+		Vector3(-0.32,0.742,0.315),Vector3(-0.328,0.344,0.311)],
+		0.037,0.008,Color("bb532c"),METAL,0.22)
 	slab(Vector3(0,0.774,0.068),Vector3(0.33,0.014,0.288),MILK)
 	leaf(Vector3(0.083,0.787,0.187),Vector3(0.31,0.094,-0.048),Z*0.061,Y*0.037,BRASS,MILK)
 

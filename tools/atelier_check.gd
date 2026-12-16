@@ -34,16 +34,34 @@ func _check() -> void:
 		var ordinary := studio.floor_piece(center,size)
 		assert(ordinary.collision_layer == 1 and ordinary.get_child(0).mesh == original)
 		ordinary.free()
-	var kinds := Studio.CARVINGS + ["pane_name","pane_keeper","pane_lamp","coat","letter","mural","salt_rack"]
+	var kinds := Studio.CARVINGS + ["pane_name","pane_keeper","pane_lamp","coat","letter","mural"]
 	for kind in kinds:
 		var item := studio.prop(kind,center,1.875)
 		assert(item.position == center and item.get_child_count() == 1)
 		var model := item.get_child(0) as MeshInstance3D
 		var bounds := model.transform * model.get_aabb()
-		assert(is_zero_approx(bounds.position.y) and is_equal_approx(bounds.size.y,1.875))
+		# The keeper's grip and the unit-length suspension are authored in
+		# socket space. Normalising either one to prop height breaks the rig.
+		if kind in ["stirrup","tether"]:
+			assert(model.transform.is_equal_approx(Transform3D.IDENTITY),kind)
+			if kind=="stirrup":
+				assert(bounds.has_point(Vector3.ZERO) and absf(bounds.size.x-0.232)<0.004,kind)
+			else:
+				assert(bounds.has_point(Vector3.UP*0.001) and bounds.has_point(Vector3.UP*0.999),kind)
+				# Leaves and braid extend past the ferrules. Test the actual
+				# socket vertices in the cord's end caps, not the leaf tips.
+				var verts: PackedVector3Array = model.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				assert(verts.count(Vector3.ZERO)==10 and verts.count(Vector3.UP)==10,kind)
+		else:
+			assert(is_zero_approx(bounds.position.y) and is_equal_approx(bounds.size.y,1.875),kind)
 		assert(bounds.size.z > 0.001 and model.mesh.get_surface_count() == 1)
 		var second := studio.prop(kind,center,0.75)
 		assert(second.get_child(0).mesh == model.mesh)
+		var other: MeshInstance3D = second.get_child(0)
+		if kind in ["stirrup","tether"]:
+			assert(other.transform.is_equal_approx(model.transform),kind)
+		else:
+			assert(is_equal_approx((other.transform*other.get_aabb()).size.y,0.75),kind)
 		studio.charge(item,1.0)
 		studio.charge(second,0.0)
 		item.free()

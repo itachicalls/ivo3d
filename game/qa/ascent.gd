@@ -161,6 +161,8 @@ func _ink() -> void:
 		_fail("missing dash line over gap")
 	await _advance(64.8)
 	await _stop()
+	_start("write the counterprint",3000)
+	await preload("res://qa/way_driver.gd").new().cross(g,_fail)
 	if not "The Conservatory" in g.stage.prompt:
 		_fail("far Ink door not reachable")
 	print("ASCENT Ink: Sentence dash and run to far door")
@@ -252,9 +254,10 @@ func _canopy() -> void:
 		await _advance(-at.z, at.x)
 		if g.p.position.distance_to(at) > 0.18:
 			_fail("missed Canopy root %d" % i)
-	await _advance(109.5)
+	for depth in [117,133,149,164,-canopy.EYE.z-1.0]:
+		await _advance(depth)
 	await _stop()
 	Input.action_release("walk")
 	if g.profile.anchor != 4 or not "Listen to the eye" in g.stage.prompt:
 		_fail("summit eye not reachable")
-	print("ASCENT Canopy: flower, 18 rises at walk speed and eye prompt")
+	print("ASCENT Canopy: flower, 18 rises, High Exhale at walk speed and eye prompt")

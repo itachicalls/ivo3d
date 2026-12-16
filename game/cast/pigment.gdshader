@@ -9,6 +9,7 @@ uniform vec4 disposition = vec4(0.0); // kept, anticipation, strike, recoil
 uniform vec2 beat = vec2(0.0);
 uniform vec3 contact = vec3(0.0);
 uniform vec3 fracture = vec3(0.0); // light, seconds since contact, separation
+uniform vec2 unwrite = vec2(0.0); // amount, ink / salt / graphite
 varying vec3 rest;
 
 void vertex() {
@@ -78,6 +79,33 @@ void fragment() {
 		+ edge * (moon * 0.11 + dye * (0.23 + polish * 0.33))
 		+ accents * (0.039 + edge * 0.73 + min(fire, 1.0) * 0.32)
 		+ disposition.w * vec3(0.63, 0.125, 0.107) * (0.35 + edge);
+	if (unwrite.x > 0.0) {
+		// The paper lifts in strips; salt runs from the mask down to the
+		// boards. Use the bind pose so the front cannot swim over the hands.
+		float height = rest.y + 0.042 * grain.g + 0.089 * fleck.b;
+		float page = floor((height + rest.x * 0.09) * 21.0) / 21.0;
+		float salt = 0.76 - height*0.58 + 0.47*grain.r + 0.34*tooth.r + 0.23*fleck.b;
+		float position = unwrite.y < 0.5 ? page + tooth.r * 0.095 : salt;
+		if (unwrite.y>1.5) {
+			// The Draft is an erased pencil drawing. Cross-hatching lifts
+			// from the whole silhouette, never a cut across the neck.
+			float hatch = sin(357.0*(rest.x+rest.y*0.58)+29.0*grain.r);
+			float sweep = sin(22.0*rest.y-5.8*rest.x+13.0*rest.z);
+			position = 0.45 + 0.61*grain.r + 0.46*tooth.r + 0.14*hatch + 0.074*sweep;
+			ALBEDO = mix(ALBEDO,vec3(0.068,0.041,0.103),smoothstep(0.09,0.59,unwrite.x));
+			EMISSION *= 1.0-smoothstep(0.12,0.56,unwrite.x)*0.71;
+		}
+		float remain = position - mix(-0.24, 1.24, unwrite.x);
+		if (remain < 0.0) { discard; }
+		float torn = 1.0 - smoothstep(0.003, 0.063, remain);
+		vec3 paper_edge = unwrite.y < 0.5 ? amber : vec3(0.74, 0.92, 1.0);
+		if (unwrite.y > 1.5) {
+			ALBEDO *= 1.0 - torn;
+			EMISSION *= 1.0 - torn;
+		} else {
+			EMISSION += paper_edge * torn * 1.69;
+		}
+	}
 	if (fracture.x > 0.0 || fracture.z > 0.0) {
 		vec2 chip = porcelain(rest * vec3(6.1, 5.4, 6.1) + 0.067 * grain);
 		float aa = clamp(length(fwidth(rest)) * 2.6, 0.006, 0.105);

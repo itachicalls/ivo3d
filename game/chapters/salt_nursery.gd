@@ -218,7 +218,9 @@ func _offer_cinder() -> void:
 		w.ask(cinder_offer, "Cinder", _ask_cinder)
 	# E prompts outrank combat hints. Keep the offer pending, but let the
 	# attack tells and the Draft's short recovery take the foreground.
-	cinder_offer.visible = duet.done or w.p.global_position.distance_to(MARK) > 8.0
+	# Leave the footlights and the winding key free of a competing prompt.
+	cinder_offer.visible = (not w.crossing or w.crossing.distance() < -4.8) and (
+			duet.done or w.p.global_position.distance_to(MARK) > 8.0)
 	cinder_offer.position = w.p.global_position - w.p.facing * 1.25
 
 

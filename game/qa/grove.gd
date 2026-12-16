@@ -73,6 +73,9 @@ func _greeting() -> void:
 
 func _door(at: Vector3, room: String, reverse := false) -> void:
 	await _walk(at)
+	if not reverse and g.stage.room in ["descent","loft"]:
+		_start("cross "+g.stage.room,3300)
+		await preload("res://qa/way_driver.gd").new().cross(g,_fail)
 	await _listen("door to " + room)
 	_start("enter " + room)
 	while g.mode != "play" or g.stage.room != room or g.stage.time == 0 or not g.p.is_on_floor():

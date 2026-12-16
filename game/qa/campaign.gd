@@ -245,6 +245,9 @@ func _choir() -> void:
 func _home(at: Vector3) -> void:
 	# A homecoming may open dialogue on the first grounded frame.
 	await _walk(at)
+	if g.stage.crossing:
+		_start("cross "+g.stage.room,3700)
+		await preload("res://qa/way_driver.gd").new().cross(g,_fail)
 	await _listen("return to " + HOME)
 	await _greeting()
 
@@ -401,6 +404,8 @@ func _canopy() -> void:
 		await _advance(5.0 + canopy.STRIDE * i, canopy.BENDS[i])
 		if absf(g.p.position.y - canopy.STEP * i) > 0.1:
 			_fail("missed root %d" % i)
+	for d in [117,133,149,164]:
+		await _advance(d)
 	await _walk(canopy.EYE + Vector3.BACK)
 	Input.action_release("walk")
 	if g.profile.anchor != 4 or not "Listen to the eye" in g.stage.prompt:

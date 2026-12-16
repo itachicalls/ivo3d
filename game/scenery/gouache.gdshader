@@ -15,7 +15,12 @@ void vertex() {
 	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float wind = max(UV2.y, 0.0);
 	float phase = dot(point, vec3(0.25, 0.65, 0.43));
-	VERTEX.xz += wind * vec2(sin(TIME * 0.86 + phase), cos(TIME * 0.69 + phase)) * 0.093;
+	if (abs(UV2.x-3.71)<0.005) {
+		VERTEX.x += wind*wind*0.052*sin(TIME*7.3+phase-2.0*wind);
+		VERTEX.y += wind*0.031*(sin(TIME*9.3+phase)+0.48*sin(TIME*13.7+phase));
+	} else {
+		VERTEX.xz += wind * vec2(sin(TIME * 0.86 + phase), cos(TIME * 0.69 + phase)) * 0.093;
+	}
 }
 
 // Surface gradient of a scalar height field in view space. No tangent
@@ -67,6 +72,10 @@ void fragment() {
 	SPECULAR = 0.34;
 	AO = 0.78 + 0.22*patina;
 	EMISSION = pigment * (UV2.x + edge * 0.055);
+	if (abs(UV2.x-3.71)<0.005) {
+		float glow = 1.0+0.12*sin(TIME*10.1+point.z*1.6);
+		EMISSION = mix(vec3(3.6,2.5,1.17),vec3(1.7,0.26,0.05),UV2.y)*glow;
+	}
 	if (UV2.y < -4.5) {
 		// Fine leadwork in the mullions behind the open rose tracery.
 		vec2 grid = point.zy * vec2(2.3, 1.54);

@@ -4,6 +4,7 @@ extends Node3D
 
 const Banks = preload("banks.gd")
 const Relics = preload("relics.gd")
+const Flame = preload("flame.gd")
 const VARNISH = preload("varnish.gdshader")
 const SHALE = preload("shale.png")
 const ALABASTER = preload("alabaster.png")
@@ -14,7 +15,7 @@ const CARVINGS = [
 	"pear","fruit","fruit_dark","lantern","seed","light_seed","mirror","arch","gate",
 	"ring","perch_ring","ring_gold","vine","stirrup","tether","flower","bell","candle","candle_ink",
 	"chime","cage","shard","glint","wax_seal","pressed_page","ink_desk","nursery_crib"
-]
+] + Relics.FITTINGS
 
 var room: String = "conservatory":
 	set(value):
@@ -25,6 +26,8 @@ var room: String = "conservatory":
 var _banks: Dictionary = {}
 var _models: Dictionary = {}
 var _materials: Dictionary = {}
+var fires: Array[Flame] = []
+var clock := 0.0
 
 
 func _texture(path: String) -> Texture2D:
@@ -131,6 +134,15 @@ func prop(kind: String, at: Vector3, height: float) -> Node3D:
 			model.scale = Vector3.ONE * factor
 			model.position.y = -bounds.position.y*factor
 		item.add_child(model)
+		if kind in ["candle","candle_ink","cage","ink_desk","salt_ghostlight"]:
+			var fire := Flame.new()
+			var phase := fposmod(1.23*at.x+0.61*at.z+0.31*at.y,11.83)
+			match kind:
+				"ink_desk": fire.place(model,Vector3(0.278,0.763,-0.092),0.26,phase)
+				"cage": fire.place(model,Vector3.UP*0.116,0.204,phase)
+				"salt_ghostlight": fire.place(model,Vector3.UP*0.364,0.56,phase)
+				_: fire.place(model,Vector3.ZERO,1.0,phase,height>=0.53)
+			fires.append(fire)
 	else:
 		push_warning("No carving or original painting for '%s'." % kind)
 	add_child(item)
@@ -141,3 +153,22 @@ func charge(item: Node3D, amount: float) -> void:
 	var surface := item.get_node_or_null(^"carving") as MeshInstance3D
 	if surface:
 		surface.set_instance_shader_parameter(&"charge",clampf(amount,0.0,1.0))
+
+func breathe(dt: float, feet := Vector3.INF, velocity := Vector3.ZERO) -> void:
+	clock += dt
+	for i in range(fires.size()-1,-1,-1):
+		var fire := fires[i]
+		if not is_instance_valid(fire):
+			fires.remove_at(i)
+			continue
+		var carving := fire.get_parent() as MeshInstance3D
+		var distance := 6.0 if feet==Vector3.INF else fire.global_position.distance_to(feet)
+		if distance>38.0 or not fire.is_visible_in_tree():
+			continue
+		var wake := Vector2.ZERO
+		if distance<2.7 and velocity.length_squared()>0.05:
+			var draft := carving.global_basis.orthonormalized().transposed()*velocity
+			wake = Vector2(draft.x,draft.z).limit_length(6)*0.067*(1-smoothstep(0.38,2.7,distance))
+		fire.slip = fire.slip.lerp(wake,1.0-exp(-6.53*dt))
+		fire.animate(clock,fire.slip,fire.draft)
+		carving.set_instance_shader_parameter(&"ember",Vector3(clock+fire.phase,fire.size,fire.draft))

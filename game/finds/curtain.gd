@@ -10,6 +10,8 @@ var sign:Node3D
 var beat := 0
 var answer := 0.0
 var target := Vector3.ZERO
+var lift := 0.0
+var strings: Array[MeshInstance3D] = []
 
 func build() -> void:
 	leave("cue",Vector3(5.3,0,-5.5))
@@ -17,12 +19,18 @@ func build() -> void:
 	mark(STAND,1.2)
 	puppet = w.actor("salt_mannequin",WING,2.6)
 	var rig := Stitch.new()
-	for x:float in [-0.47,0.47]:
-		rig.wire([Vector3(x,1.42,0),Vector3(x*2,9,0)],0.021,Stitch.GOLD)
-	rig.hang(puppet,"FlyLines")
+	for x:float in [-1.0,1.0]:
+		var thread := Stitch.new()
+		thread.wire([Vector3.ZERO,Vector3.UP],0.016,Stitch.GOLD,0.12)
+		strings.append(thread.hang(self,"FlyLine"))
+		rig.hoop(Vector3(x,8.84,0),Vector3.RIGHT*0.19,Vector3.UP*0.19,0.042,Stitch.GOLD)
+	rig.wire([Vector3(-1.42,9,0),Vector3(1.42,9,0)],0.086,Stitch.BRONZE)
+	rig.hang(self,"Pulleys",WING)
 	spot = w.light(WING+Vector3(0,2,0.4),"ffab75",1.8,5)
 	sign = w.foes.fx.tell()
 	beat = 3 if w.f.get("wings_bowed",false) else 0
+	lift = 1.0 if beat==3 else 0.0
+	_fly(0.0)
 	bind_cue()
 	leave("shoe",Vector3(-6,0,-29.6),beat==3)
 
@@ -71,9 +79,8 @@ func cue(lit:bool) -> void:
 	w.sound("bell",WING)
 
 func tick(dt:float) -> void:
+	_fly(dt)
 	if beat==3:
-		puppet.rotation.x = move_toward(puppet.rotation.x,1.17,dt*2.4)
-		spot.light_energy = 0.57
 		return
 	if answer<=0:
 		if w.near(STAND,3):
@@ -98,3 +105,22 @@ func tick(dt:float) -> void:
 			w.foes.roots(WING,flat.normalized(),false)
 	elif answer==0:
 		w.cast.mood(puppet,"idle")
+
+func _fly(dt:float) -> void:
+	if beat==3:
+		lift = minf(1.0,lift+dt/2.85)
+		var release := smoothstep(0,0.26,lift)
+		var high := smoothstep(0.18,1,lift)
+		w.cast.gesture(puppet,"release",release)
+		puppet.position = WING+Vector3(0.54*sin(TAU*high),high*6.4,-high*0.52)
+		puppet.rotation = Vector3(-0.14*release,PI*high,0.2*sin(11*lift)*(1-high))
+		spot.light_energy = 0.52+2.8*sin(PI*release)
+		puppet.visible = lift<1
+	for i in 2:
+		var mount := WING+Vector3(2*i-1,8.84,0)
+		var joint: Vector3 = w.cast.joint(puppet,"hand_l" if i==0 else "hand_r")
+		var cord := strings[i]
+		cord.visible = lift<1
+		cord.position = joint
+		var delta := mount-joint
+		cord.basis = Basis(Quaternion(Vector3.UP,delta.normalized())).scaled_local(Vector3(1,delta.length(),1))

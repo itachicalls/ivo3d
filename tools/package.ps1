@@ -6,7 +6,7 @@ param([string]$Godot = $env:GODOT)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $root 'game'
-$build = Join-Path $root 'build\Ivo-3D-Rainkeeper'
+$build = Join-Path $root 'build\Ivo-3D-Spillways'
 $licenses = Join-Path $root 'licenses'
 
 if (-not $Godot) {

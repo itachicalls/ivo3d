@@ -2,6 +2,7 @@ extends Node
 
 const Writing = preload("archive_writing.gd")
 const Registrar = preload("archive_registrar.gd")
+const Liquid = preload("res://atelier/liquid.gd")
 const DESK := Vector3(-3.4, 0, -7)
 const LIBRARIAN := Vector3(-3.2, 0, -42)
 const LETTER := Vector3(0, 0, -49)
@@ -18,6 +19,8 @@ var writing: Writing
 var registrar: Registrar
 var chimes: Array[Dictionary] = []
 var candles: Array[OmniLight3D] = []
+var flames: Array[Node3D] = []
+var leak: Liquid
 var relight := -1.0
 var librarian: Node3D
 var raft: StaticBody3D
@@ -50,6 +53,8 @@ func tick(dt: float) -> void:
 	_ring(dt)
 	var depth: float = -w.p.global_position.z
 	if w.room == "ink":
+		leak.sample(Vector3(-0.328,0.344,0.311),Vector3(-0.352,-0.009,0.352),
+				fposmod(w.time*0.55,1),0.027,0.162)
 		_clear_view(dt)
 		_read(dt, depth)
 	else:
@@ -134,6 +139,12 @@ func _ink() -> void:
 	var desk = w.prop("ink_desk", DESK, 1.6)
 	desk.rotation.y = 0.5
 	furniture.append(desk.get_node("carving"))
+	leak = Liquid.new()
+	furniture.back().add_child(leak)
+	leak.prepare(Color("e38842"))
+	var ink := Liquid.glass(furniture.back(),Color("71332b"))
+	ink.position = Vector3(-0.352,-0.024,0.352)
+	ink.scale = Vector3(0.18,0.011,0.13)
 	w.ask(desk, "The little desk", _desk)
 	_cinder(Vector3(0.85, 0, -9.6), "She read to me from this. She always stopped before the end.")
 	_chime(Vector3(-2.1, 0.75, -13.7))
@@ -169,7 +180,8 @@ func _ink() -> void:
 	# Candlelight runs back upstream, from the letter to the smallest chair.
 	for at: Vector3 in [LETTER + Vector3(1.35, 0, 0.1), LIBRARIAN + Vector3(-1.5, 0, 0),
 			DESK + Vector3(1.5, 0, 0)]:
-		w.prop("candle_ink", at, 1.25)
+		var lamp = w.prop("candle_ink", at, 1.25)
+		flames.append(lamp.get_node("carving/Wickfire"))
 		var energy := 2.15 if w.f.get("sentence", false) else 1.05
 		candles.append(w.light(at + Vector3(0, 1.35, 0.35), "ffab65", energy, 5))
 	for z in [-15.5, -35.5, -51.5, -58.5]:
@@ -216,6 +228,7 @@ func _read(dt: float, depth: float) -> void:
 		for i in candles.size():
 			var phase := relight - i * 0.32
 			candles[i].light_energy = 1.05 + 2.55 * smoothstep(0, 0.22, phase) - 1.45 * smoothstep(0.22, 0.94, phase)
+			flames[i].draft = 1.0+0.58*sin(PI*smoothstep(0,0.94,phase))
 		if relight > 1.6:
 			relight = -1.0
 	var offset: Vector3 = w.p.global_position - LIBRARIAN
