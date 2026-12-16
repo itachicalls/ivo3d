@@ -1,0 +1,8 @@
+game/.godot/
+build/
+review/
+*.blend1
+__pycache__/
+.venv/
+*.tmp
+*.log
