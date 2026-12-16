@@ -70,6 +70,9 @@ func tick(dt:float) -> void:
 		if light.amount >= 1:
 			light.amount = 0
 			light.action.call()
+	elif stage.meter >= 0:
+		# Keep a live attack or puzzle countdown above passive object labels.
+		return
 	elif listen:
 		stage.hint(("Y" if stage.g.pad else "E") + "    " + listen.prompt)
 	elif light:

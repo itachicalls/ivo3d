@@ -4,6 +4,7 @@ extends RefCounted
 
 const Signs := preload("res://combat/signs.gd")
 const Halo := preload("res://combat/halo.gd")
+const Quills := preload("res://combat/quills.gd")
 
 # Name, height, blows, seconds of steady light, notice radius, pace, voice.
 const CAST := {
@@ -14,6 +15,7 @@ const CAST := {
 	"mask_gull": ["Mask Gull", 1.36, 2, 1.3, 9.0, 4.5, "gull_cry"],
 	"heron": ["Weir Heron", 2.55, 3, 2.2, 8.0, 1.2, "heron_voice"],
 	"ink_blot": ["Ink Blot", 0.85, 2, 0.72, 6.5, 1.8, "wick_voice"],
+	"quillback": ["Quillback", 1.02, 2, 0.84, 6.5, 1.62, "page"],
 	"ink_moth": ["Ink Moth", 1.05, 2, 0.87, 7.0, 3.9, "flutter"],
 	"erratum": ["Erratum", 1.68, 5, 1.05, 8.2, 3.9, "page"],
 	"margin_hound": ["Margin Hound", 1.32, 2, 1.42, 8.0, 3.2, "beetle_voice"],
@@ -33,6 +35,7 @@ const MOVES := {
 	"dive": ["Dive", 0.78, 1.0, 12.0, 0.88, 1.55],
 	"thrust": ["Long reach", 0.72, 0.21, 0.0, 3.3, 1.45],
 	"smear": ["Low rush", 0.46, 0.34, 7.0, 0.86, 0.8],
+	"rule": ["Quillback   ·   Leap the line or interrupt with light", 1.12, 0.0, 0.0, 0.0, 1.65],
 	"fall": ["Swoop", 0.59, 0.92, 8.4, 0.8, 0.76],
 	"bite": ["Bite", 0.49, 0.36, 9.3, 1.1, 0.82],
 	"stamp": ["Stamp", 0.78, 0.22, 0.0, 1.94, 1.4],
@@ -49,6 +52,7 @@ var title: String
 var body: Node3D
 var sign: Node3D
 var halo: Halo
+var quills: Quills
 var home: Vector3
 var feet: Vector3
 var heading := Vector3.BACK
@@ -80,6 +84,8 @@ var _first := true
 
 
 static func rig(species:String) -> String:
+	if species=="quillback":
+		return "ink_blot"
 	return "ink_moth" if species=="erratum" else species
 
 func _init(host, species: String, at: Vector3, id: String) -> void:
@@ -101,6 +107,9 @@ func _init(host, species: String, at: Vector3, id: String) -> void:
 	phase = at.x * 0.7 + at.z
 	cool = 0.45 + 0.25 * absf(sin(phase))
 	body = s.actor(rig(kind), at, height)
+	if kind=="quillback":
+		quills = Quills.new()
+		body.get_node("Stature/Motion").add_child(quills)
 	if kind=="erratum":
 		var seal = s.prop("wax_seal",at+Vector3.UP*0.74,0.52)
 		seal.reparent(body)
@@ -169,6 +178,8 @@ func _pose(dt: float) -> void:
 		_last_mood = mood
 	if is_instance_valid(halo):
 		halo.follow(dt,feet,height,phase,left > 0.78,s.g.book.options.reduced_motion)
+	if quills:
+		quills.pose(dt,state=="wind" and move=="rule",1.0-left/maxf(duration,0.001),s.g.book.options.reduced_motion)
 
 
 func stagger() -> void:
@@ -235,7 +246,7 @@ func _light(dt: float) -> bool:
 			arena.fx.burst(center(), Signs.GLASS)
 		else:
 			arena.resolve(self, true)
-	elif state == "wind" and (flying or kind in ["heron", "ink_blot", "margin_hound"]):
+	elif state == "wind" and (flying or kind in ["heron", "ink_blot", "quillback", "margin_hound"]):
 		_change("idle")
 		cool = 0.4
 	return true
@@ -371,6 +382,8 @@ func _choose(distance: float) -> String:
 		"ink_blot":
 			if distance < 3.0:
 				return "smear"
+		"quillback":
+			return "smear" if distance < 1.8 else "rule"
 		"ink_moth": return "fall"
 		"erratum": return "cross_out"
 		"margin_hound":
@@ -444,6 +457,9 @@ func _release() -> void:
 		"ring":
 			arena.roots(feet, heading, hp <= 3)
 			s.sound("bell", feet)
+		"rule":
+			arena.roots(feet, heading, false)
+			s.sound("page", feet)
 		_:
 			_change("attack", spec[2])
 			if flying:
@@ -544,7 +560,7 @@ func tick(dt: float) -> void:
 				_face(aim - feet)
 			arena.fx.warning(sign, feet + Vector3.UP * 0.09, heading, progress, clampf(height * 0.55, 0.63, 1.14))
 			var cue: String = MOVES[move][0]
-			if move not in ["charge", "ring", "take"]:
+			if move not in ["charge", "ring", "take", "rule"]:
 				cue += "  ·  cloak"
 			arena.offer(cue, 4, progress)
 			if left <= 0.0:

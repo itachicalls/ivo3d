@@ -12,7 +12,7 @@ const HEARTWOOD = preload("heartwood.png")
 const ART = "res://assets/paintings/"
 const CARVINGS = [
 	"pear","fruit","fruit_dark","lantern","seed","light_seed","mirror","arch","gate",
-	"ring","perch_ring","ring_gold","vine","flower","bell","candle","candle_ink",
+	"ring","perch_ring","ring_gold","vine","stirrup","tether","flower","bell","candle","candle_ink",
 	"chime","cage","shard","glint","wax_seal","pressed_page","ink_desk","nursery_crib"
 ]
 
@@ -124,10 +124,12 @@ func prop(kind: String, at: Vector3, height: float) -> Node3D:
 		var model := MeshInstance3D.new()
 		model.name = "carving"
 		model.mesh = _models[kind]
-		var bounds := model.mesh.get_aabb()
-		var factor := height/bounds.size.y
-		model.scale = Vector3.ONE * factor
-		model.position.y = -bounds.position.y*factor
+		# These two carvings are authored against physical attachment points.
+		if kind not in ["stirrup", "tether"]:
+			var bounds := model.mesh.get_aabb()
+			var factor := height/bounds.size.y
+			model.scale = Vector3.ONE * factor
+			model.position.y = -bounds.position.y*factor
 		item.add_child(model)
 	else:
 		push_warning("No carving or original painting for '%s'." % kind)

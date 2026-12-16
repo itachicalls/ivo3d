@@ -66,6 +66,10 @@ func hud(hp: int, soot: float, hint: String, progress: float = -1.0) -> void:
 	_margins.status(hp, clampf(soot, 0.0, 1.0), hint, progress)
 
 
+func struck(source: Vector2) -> void:
+	_margins.struck(source)
+
+
 func speech(speaker: String, line: String, shot: String = "") -> void:
 	_margins.speak(speaker, line, shot)
 	_focus()

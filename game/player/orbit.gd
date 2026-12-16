@@ -18,6 +18,10 @@ var _dip := 0.0
 var _view := Transform3D.IDENTITY
 var _lens := REST_FOV
 var _probe := PhysicsShapeQueryParameters3D.new()
+var crossing := 0.0
+var _track_side := -1.0
+var _impact_age := 1.0
+var _impact_side := 0.0
 
 
 func _ready() -> void:
@@ -40,6 +44,8 @@ func reset(feet: Vector3, backward: bool) -> void:
 	_shoulder = 0.0
 	_lead = Vector3.ZERO
 	_dip = 0.0
+	crossing = 0.0
+	_impact_age = 1.0
 	_lens = REST_FOV
 	_arm = _distance
 	_compose(feet, 0.0)
@@ -48,6 +54,18 @@ func reset(feet: Vector3, backward: bool) -> void:
 
 func zoom_by(notches: float) -> void:
 	_zoom = clampf(_zoom + 0.45 * notches, 2.45, 7.6)
+
+
+func recoil(push: Vector3) -> void:
+	_impact_age = 0.0
+	_impact_side = push.dot(heading.cross(Vector3.UP))
+
+
+func track_swing(direction: Vector3, fraction: float, still: bool) -> void:
+	if fraction == 0.0:
+		# Choose once, so panning mid-flight never flips the camera.
+		_track_side = 1.0 if direction.dot(heading.cross(Vector3.UP)) > 0.72 else -1.0
+	crossing = 0.0 if still else pow(sin(PI * fraction), 2)
 
 
 func turn(mouse: Vector2, dt: float, sensitivity: float, inverted: bool) -> void:
@@ -74,22 +92,27 @@ func follow(dt: float, feet: Vector3, travel: Vector3, grounded: bool,
 	_shoulder = lerpf(_shoulder, 0.54 if aiming else 0.0, ease)
 	_distance = lerpf(_distance, _zoom * (0.81 if aiming else 1.0), ease)
 	_lens = lerpf(_lens, 50.0 if aiming else REST_FOV + speed * 4.0, ease)
+	_impact_age = minf(1.0, _impact_age + dt)
 	_compose(feet, dt)
 
 
 func _compose(feet: Vector3, dt: float) -> void:
-	var axes := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
+	# A shallow tracking arc separates the raised hand from the bonnet.
+	var track := crossing if absf(_pitch) < 0.48 else crossing * (1.0 - smoothstep(0.48, 0.9, absf(_pitch)))
+	var axes := Basis(Vector3.UP, _yaw + _track_side * 0.5 * track) * Basis(Vector3.RIGHT, _pitch + 0.13 * track)
+	var kick := smoothstep(0.0, 0.072, _impact_age) * (1.0 - smoothstep(0.072, 0.39, _impact_age))
 	var pivot := feet + CHEST
 	var offset := _lead + axes.x * _shoulder
 	offset.y = _follow_y - feet.y - _dip
-	var boom := axes.z * _distance + offset
+	offset += (axes.x * _impact_side - Vector3.UP * 0.6) * kick * 0.103
+	var boom := axes.z * (_distance - track * minf(0.78, _distance * 0.16)) + offset
 	# Cast from the actual body, including the shoulder and anticipation offsets.
 	# Pull in immediately, ease back out after a corner or low arch.
 	var safe := _clear_length(pivot, boom)
 	_arm = minf(safe, lerpf(_arm, safe, 1.0 - exp(-9.0 * dt)))
 	_view = Transform3D(axes, pivot + boom.normalized() * _arm)
 	global_transform = _view
-	fov = _lens
+	fov = _lens - kick * 2.6
 
 
 func _clear_length(origin: Vector3, offset: Vector3) -> float:

@@ -4,7 +4,9 @@ extends Node3D
 const SILK_SHADER := preload("res://keeper/silk.gdshader")
 const GLASS_SHADER := preload("res://keeper/bubble.gdshader")
 const HIP := 0.812
-const HURT_LENGTH := 0.52
+const HURT_LENGTH := 0.76
+const BAR := Vector3(0.016, -0.081, 0.0)
+const REACH_TIME := 0.17
 
 
 class Leg:
@@ -69,12 +71,21 @@ class Arm:
 		wrist = bracer.find_child("Hand" + side, true, false) as MeshInstance3D
 
 	func bend(upper: float, spread: float, fore: float, splay: float,
-			flex: float, roll: float, carrying := false) -> Basis:
+			flex: float, roll: float, carrying := false, hang := 0.0, rake := 0.0) -> Basis:
+		if hang > 0.0:
+			# Reach forwards and up, elbow behind the wrist. Blend angles,
+			# not the shortest quaternion path backwards through the shoulder.
+			upper = lerpf(upper, 3.11 - rake, hang)
+			fore = lerpf(fore, 2.72 - rake, hang)
+			spread = lerpf(spread, -0.36, hang)
+			splay = lerpf(splay, -0.09, hang)
 		# Angles relative to the chest so the hand can lead the elbow.
 		var forearm := Basis(Vector3.RIGHT, fore) * Basis(Vector3.BACK, splay)
 		sleeve.basis = Basis(Vector3.RIGHT, upper) * Basis(Vector3.BACK, spread)
 		bracer.basis = sleeve.basis.transposed() * forearm
 		var hand := forearm * Basis(Vector3.UP, roll) * Basis(Vector3.RIGHT, flex)
+		if hang > 0.0:
+			hand = hand.slerp(Basis(Vector3.RIGHT, fore + 0.1) * Basis(Vector3.UP, -PI/2), hang)
 		if carrying:
 			# Keep the bar across the palm even as the elbow opens laterally.
 			var heading := atan2(-sin(splay), maxf(0.28, sin(fore) * cos(splay)))
@@ -98,6 +109,7 @@ var _right: Leg
 var _free: Arm
 var _carrying: Arm
 var _cloth := ShaderMaterial.new()
+var _finishes: Array[ShaderMaterial] = []
 var _bubble := ShaderMaterial.new()
 var _ember := StandardMaterial3D.new()
 var _pool: OmniLight3D
@@ -124,6 +136,10 @@ var _combo := 0
 var _hurt_age := HURT_LENGTH
 var _hurt_push := Vector3.ZERO
 var _hurt_still := false
+var suspended := false
+var arc_time := 0.0 # travel fraction, always measured from the departure bank
+var _reach := 0.0
+var _grasp := 0.0
 
 
 func _ready() -> void:
@@ -144,6 +160,7 @@ func _ready() -> void:
 
 	var paint := _silk.get_active_material(0) as BaseMaterial3D
 	_cloth.shader = SILK_SHADER
+	_finishes.append(_cloth)
 	_cloth.set_shader_parameter("dye", paint.albedo_texture)
 	_silk.material_override = _cloth
 	_silk.extra_cull_margin = 0.8
@@ -166,6 +183,7 @@ func _ready() -> void:
 				finish.set_shader_parameter("dye", paint.albedo_texture)
 				finish.set_shader_parameter("surface_kind", kind)
 				finishes[kind] = finish
+				_finishes.append(finish)
 			part.set_surface_override_material(slot, finishes[kind])
 	_bubble.shader = GLASS_SHADER
 	for surface in _glass.mesh.get_surface_count():
@@ -207,7 +225,22 @@ func lamp_position() -> Vector3:
 
 func hand_position(right: bool) -> Vector3:
 	# Centre of the palm, independent of the lamp even after release.
-	return _carrying.wrist.to_global(_grip) if right else _free.wrist.to_global(Vector3(0.0, -0.069, 0.0))
+	return _carrying.wrist.to_global(_grip) if right else _free.wrist.to_global(BAR)
+
+
+func bar_axis() -> Vector3:
+	return -_free.wrist.global_basis.z
+
+
+func contact_weight() -> float:
+	return smoothstep(0.38, 0.83, _reach)
+
+
+func _let_go() -> void:
+	suspended = false
+	_reach = 0.0
+	_grasp = 0.0
+	_free.wrist.set_blend_shape_value(0, 0.0)
 
 
 ## World-space recoil, away from the source. The next pose advances the hit;
@@ -221,7 +254,12 @@ func flinch(direction: Vector3, reduced_motion := false) -> void:
 
 func _clear_flinch() -> void:
 	_hurt_age = HURT_LENGTH
-	_cloth.set_shader_parameter("impact", Vector4.ZERO)
+	_scar(Vector4.ZERO)
+
+
+func _scar(value: Vector4) -> void:
+	for finish in _finishes:
+		finish.set_shader_parameter("impact", value)
 
 
 func _hang(hand: Basis, arc: float, offset := Vector3.ZERO) -> void:
@@ -252,6 +290,8 @@ func perform(dt: float, gesture: String, amount: float) -> void:
 	# directly, while dt drives breathing, flame, and loose cloth only.
 	if _hurt_age < HURT_LENGTH:
 		_clear_flinch()
+	if suspended or _reach > 0.0:
+		_let_go()
 	dt = clampf(dt, 0.0, 0.05)
 	_clock += dt
 	var t := clampf(amount, 0.0, 1.0)
@@ -300,6 +340,7 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var blend := 1.0 if reset else 1.0 - exp(-19.0 * dt)
 	if reset:
 		_clear_flinch()
+		_let_go()
 		_landing = 1.0
 		_swing = 0.0
 		_swing_rate = 0.0
@@ -333,6 +374,14 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var beat := cos(TAU * _cycle) * _walk * (1.0 - _air)
 	var breath := sin(2.08 * _clock + 0.23 * sin(_clock * 0.8))
 	var idle := (1.0 - _walk) * (1.0 - _air)
+	_reach = move_toward(_reach, float(suspended), dt / (REACH_TIME if suspended else 0.29))
+	var hang := smoothstep(0.0, 1.0, _reach)
+	_grasp = move_toward(_grasp, float(suspended and _reach > 0.73), dt / 0.05)
+	_free.wrist.set_blend_shape_value(0, _grasp)
+	var rush := sin(PI * arc_time)
+	var sweep := cos(PI * arc_time)
+	var swing_lag := sin(TAU * arc_time - 0.44)
+	var strain := 0.036 * sin(3.2 * _clock)
 
 	if strike > _previous_strike:
 		_combo = (_combo + 1) % 3 if _since_strike < 0.38 else 0
@@ -355,18 +404,18 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	if _hurt_age < HURT_LENGTH:
 		_hurt_age = minf(HURT_LENGTH, _hurt_age + dt)
 		var t := _hurt_age
-		brace = smoothstep(0.015, 0.165, t) * (1.0 - smoothstep(0.19, 0.47, t))
+		brace = smoothstep(0.085, 0.31, t) * (1.0 - smoothstep(0.38, HURT_LENGTH, t))
 		var heat: float
 		if _hurt_still:
-			brace *= 0.24
-			heat = brace
+			heat = 0.54 * (1.0 - smoothstep(0.33, HURT_LENGTH, t))
+			brace *= 0.32
 		else:
 			push = global_basis.transposed() * _hurt_push
-			jolt = smoothstep(0.0, 0.055, t) * (1.0 - smoothstep(0.055, 0.21, t))
-			echo = (smoothstep(0.025, 0.12, t) - 1.48 * smoothstep(0.12, 0.29, t)
-					+ 0.48 * smoothstep(0.29, HURT_LENGTH, t))
-			heat = smoothstep(0.0, 0.045, t) * (1.0 - smoothstep(0.23, 0.43, t))
-		_cloth.set_shader_parameter("impact", Vector4(push.x, push.z, t, heat) if heat > 0.0 else Vector4.ZERO)
+			jolt = smoothstep(0.0, 0.083, t) * (1.0 - smoothstep(0.135, 0.34, t))
+			echo = (smoothstep(0.025, 0.17, t) - 1.55 * smoothstep(0.17, 0.43, t)
+					+ 0.55 * smoothstep(0.43, HURT_LENGTH, t))
+			heat = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.18, 0.62, t))
+		_scar(Vector4(push.x, push.z, t, heat) if heat > 0.0 else Vector4.ZERO)
 
 	var height := HIP - 0.003 + 0.003 * idle * cos(_clock * 2.08)
 	height += _walk * (1.0 - _air) * (-0.038 + 0.014 * run - (0.03 + 0.024 * run) * cos(2.0 * TAU * _cycle))
@@ -375,8 +424,20 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var reach_l := _left.target(_cycle, step, _walk, run, flight, rise, 1.0)
 	var reach_r := _right.target(fposmod(_cycle + 0.5, 1.0), step, _walk, run, flight, rise, -1.0)
 	height = minf(height, minf(reach_l, reach_r))
-	# Compress at the hip, leaving the gait's ankle targets alone.
-	height -= minf(maxf(0.0, height - 0.60), (0.024 * jolt + 0.093 * brace) * (1.0 - flight))
+	if hang > 0.0:
+		# Extend through the low point, then bicycle the lead foot toward the bank.
+		height = lerpf(height, 0.795 + 0.043 * rush, hang)
+		_left.ankle = _left.ankle.lerp(Vector2(0.19 * swing_lag - 0.11, 0.29 + 0.065 * sweep), hang)
+		_right.ankle = _right.ankle.lerp(Vector2(0.22 + 0.14 * swing_lag, 0.315 - 0.1 * sweep), hang)
+		_left.pitch = lerpf(_left.pitch, -0.26 - 0.16 * sweep, hang)
+		_right.pitch = lerpf(_right.pitch, -0.66 + 0.15 * swing_lag, hang)
+	# Short catching step on the weighted side. Solve the boots against
+	# the floor rather than lowering the entire model below the collision bank.
+	if grounded and jolt > 0.0:
+		var foot := _right if push.x + push.z * 0.4 > 0.0 else _left
+		foot.ankle.x = lerpf(foot.ankle.x, 0.18 * push.z, jolt)
+		foot.ankle.y += 0.073 * jolt
+	height -= minf(maxf(0.0, height - 0.56), (0.043 * jolt + 0.187 * brace) * (1.0 - flight))
 	var knee_l := _left.solve(height)
 	var knee_r := _right.solve(height)
 	var lean := -0.009 * breath - 0.18 * pace - 0.19 * settle - 0.09 * _ward
@@ -384,35 +445,41 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	var twist := 0.14 * beat + (cut * 0.48 - windup * 0.38) * power - 0.21 * _ward
 	var gaze := Vector3(-0.68 * lean - 0.12 * _ward + 0.023 * breath - 0.075 * settle,
 			-0.72 * twist + idle * 0.085 * sin(0.83 * _clock), 0.027 * sin(1.61 * _clock) - 0.055 * _open)
+	lean = lerpf(lean, -0.22 * sweep + 0.04 * rush + strain, hang)
+	twist = lerpf(twist, -0.34 + 0.08 * swing_lag, hang)
+	gaze = gaze.lerp(Vector3(-0.65 * lean + 0.14 * sweep, 0.16, 0.12), hang)
 	_sway = lerpf(_sway, twist, 1.0 - exp(-7.0 * dt))
-	_head.rotation = gaze + Vector3(push.z * (0.16 * echo - 0.10 * jolt) - 0.24 * brace,
-			push.x * (0.15 * brace - 0.14 * jolt), push.x * (0.11 * jolt - 0.17 * echo))
-	lean += push.z * 0.32 * jolt - 0.17 * brace
-	twist += (0.24 * push.x + 0.12 * push.z) * jolt - 0.14 * brace
-	var roll := 0.038 * beat + 0.028 * _open - 0.07 * cut - push.x * (0.31 * jolt + 0.06 * brace)
+	_head.rotation = gaze + Vector3(push.z * (0.23 * echo - 0.16 * jolt) - 0.31 * brace,
+			push.x * (0.29 * brace - 0.22 * jolt), push.x * (0.17 * jolt - 0.25 * echo))
+	lean = lerpf(lean, push.z * 0.56, jolt)
+	lean = lerpf(lean, -0.46, brace)
+	twist += (0.41 * push.x + 0.32 * push.z) * jolt - 0.32 * brace
+	var roll := 0.038 * beat + 0.028 * _open - 0.07 * cut - push.x * (0.52 * jolt + 0.14 * brace)
+	roll += 0.17 * (push.z * jolt + brace)
+	roll -= hang * (0.155 + 0.055 * rush + strain)
 	_torso.position.y = height
 	_torso.rotation = Vector3(lean, twist, roll)
 	_silk.rotation = Vector3(-0.71 * lean, -0.4 * twist, -0.42 * _torso.rotation.z)
-	_cloth.set_shader_parameter("wind", Vector4(_clock, _trail, _air * (0.7 - 0.3 * rise) + settle * 0.35, _sway - twist))
+	_cloth.set_shader_parameter("wind", Vector4(_clock, lerpf(_trail, rush, hang), _air * (0.7 - 0.3 * rise) + settle * 0.35, _sway - twist))
 	_cloth.set_shader_parameter("fold", Vector4(knee_l, knee_r, maxf(_ward, 0.46 * brace), beat))
 
 	var lag := cos(TAU * _cycle - 0.39) * _walk * (1.0 - _air)
 	# Draw the free forearm across the bib and keep the lamp clear of it.
 	var shield := brace * (1.0 - _ward)
 	var free_swing := (1.0 - _ward - shield) * (0.41 + 0.39 * run)
-	_free.bend(-0.17 - beat * free_swing + 1.09 * _ward - 0.48 * cut + 0.035 * breath + 0.61 * shield,
-			-0.47 - 0.48 * _air - 0.21 * _ward - 0.33 * jolt + 0.21 * shield,
+	_free.bend(-0.17 - beat * free_swing + 1.09 * _ward - 0.48 * cut + 0.035 * breath + 0.94 * shield,
+			-0.47 - 0.48 * _air - 0.21 * _ward - 0.79 * jolt + 0.21 * shield,
 			0.48 - lag * free_swing + 0.46 * run + 1.45 * _ward + 0.17 * settle - 0.32 * follow + 1.29 * shield,
 			-0.24 + 1.02 * _ward - 0.35 * _air + 1.08 * shield,
 			-0.07 - 0.12 * lag + 0.21 * _ward + 0.038 * breath + 0.19 * shield,
-			0.13 + 0.38 * _ward + 0.12 * lag + 0.49 * shield)
+			0.13 + 0.38 * _ward + 0.12 * lag + 0.49 * shield, false, hang, 0.20 + 0.16 * sweep - strain)
 	var carry := (1.0 - _open) * (1.0 - cut)
 	var counter := beat * carry
 	var aim := _open * (1.0 - cut) * (1.0 - windup)
 	var tuck := carry * brace
 	var hand := _carrying.bend(0.17 + counter * 0.27 + 1.21 * aim + 0.29 * _ward
-			- 0.54 * windup + 1.24 * cut - 0.18 * recoil - 0.32 * tuck,
-			0.71 - 0.29 * aim + 0.32 * windup - 0.46 * cut + 0.27 * jolt - 0.22 * tuck,
+			- 0.54 * windup + 1.24 * cut - 0.18 * recoil - 0.32 * tuck - hang * (0.32 + 0.42 * swing_lag),
+			0.71 - 0.29 * aim + 0.32 * windup - 0.46 * cut + 0.55 * jolt - 0.15 * tuck,
 			1.24 + lag * carry * 0.19 + 0.045 * breath + 0.87 * aim + 0.19 * _air
 			+ 0.22 * _ward + under * (0.49 * windup - 0.18 * cut) + 0.48 * cut - 0.19 * settle + 0.46 * tuck,
 			0.46 - 0.28 * aim + 0.19 * windup - 0.54 * cut - 0.17 * follow + 0.19 * echo,
@@ -425,7 +492,8 @@ func pose(delta: float, speed: float, vertical: float, grounded: bool, shining: 
 	_swing = clampf(_swing + _swing_rate * dt, -0.55, 0.55)
 	var arc := carry * _swing + 0.28 * aim - 0.61 * windup
 	arc += power * (1.29 - under * 0.33) * (0.71 * cut + 0.29 * follow) - 0.23 * recoil
-	arc += 0.52 * echo * push.dot((_torso.basis * hand).x.cross(Vector3.UP))
+	arc += 0.72 * echo * push.dot((_torso.basis * hand).x.cross(Vector3.UP))
+	arc += hang * (0.39 * sweep - 0.29 * rush)
 	_hang(hand, arc)
 	_illuminate(clampf(soot, 0.0, 1.0), cut)
 

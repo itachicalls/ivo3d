@@ -164,6 +164,25 @@ func lamp_position() -> Vector3:
 	return model.lamp_position()
 
 
+func suspend(direction: Vector3, fraction: float, still: bool) -> void:
+	facing = direction.normalized()
+	model.global_rotation = Vector3(0, atan2(-facing.x, -facing.z), 0)
+	model.suspended = true
+	model.arc_time = fraction
+	_orbit.track_swing(facing, fraction, still)
+
+
+func let_go() -> void:
+	model.suspended = false
+	_orbit.crossing = 0.0
+
+
+func flinch(direction: Vector3, still: bool) -> void:
+	model.flinch(direction, still)
+	if not still:
+		_orbit.recoil(direction)
+
+
 func bounce(speed: float = 9.0) -> void:
 	velocity.y = speed
 	_burst_used = false

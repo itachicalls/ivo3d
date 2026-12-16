@@ -35,7 +35,7 @@ float drape(inout vec3 pos, inout vec3 normal) {
 		// One oblique fold travels from the struck shoulder to the far hem.
 		// Zero recoil keeps the thread warm but stationary on still pages.
 		float motion = length(impact.xy);
-		float front = depth + 0.55 * dot(panel, impact.xy) - 3.65 * impact.z;
+		float front = depth + 0.55 * dot(panel, impact.xy) - 2.55 * impact.z;
 		float crest = 1.0 - smoothstep(0.0, 0.36, abs(front));
 		heat = mix(1.0, crest, motion) * impact.w;
 		float billow = free * heat * motion;
@@ -92,6 +92,11 @@ void fragment() {
 	// Pick out the painted gold stitching, leaving the purple silk dark.
 	float thread = smoothstep(0.055, 0.31, color.r - color.b);
 	EMISSION += vec3(1.0, 0.24, 0.045) * ember * (0.075 + 1.38 * thread);
+	if (impact.w > 0.0) {
+		// At orbit distance the silhouette reads before any individual stitch.
+		float edge = pow(1.0 - clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0), 2.2);
+		EMISSION += vec3(1.0, 0.086, 0.038) * impact.w * (0.17 + 1.85 * edge);
+	}
 	if (surface_kind == 2) {
 		ROUGHNESS = 0.53 - grain;
 		SPECULAR = 0.36;

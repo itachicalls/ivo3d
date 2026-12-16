@@ -1,5 +1,5 @@
 IVO AND THE GLASS ORCHARD
-The Other Sleeve | Expanded edition | Windows x64 | Unsigned build
+Rainkeeper | Expanded edition | Windows x64 | Unsigned build
 
 Extract the whole folder, then double-click IVO.exe. Leave IVO.pck next to
 it. No installation, account or Godot editor is required.
@@ -12,6 +12,8 @@ camera while the characters perform.
 
 Move: WASD or arrows. Look: mouse. Zoom: wheel. Walk: Ctrl.
 Leap: Space. Hold for height. Listen and enter doors: E.
+At vines and unlocked golden rings, leap to grip. Leap again to let go
+at the far bank. You can queue this second leap during the crossing.
 Hold the lantern: X or left mouse. Let go to recover soot.
 Raise the cloak: Q or right mouse. Strike: F. Throw a shard: R.
 Once learned: Space again in the air for Moth Burst; Shift for Sentence.
@@ -28,6 +30,11 @@ Listen to keep an object. In Field journal, press Left/Right on the number
 to browse. Choose Turn over for a clue or a memory of a return visit.
 Finding pairs quickens lantern recovery, then mends the mask more often.
 No object collection is required for any ending.
+
+Listen to the Rainkeeper beyond the bells with the gardener's scale in
+your pocket. In Ink, watch the Quillback's pens. Jump its line or quiet
+it with light. A rose wash at the screen edge points toward a hit.
+Still pages keeps the damage cue without the camera kick or swing pan.
 
 A gold moth marks a calmed ally. Ivo's shards fly gold, incoming glass
 is rose-red, and a successful glass parry sends back a mint-green shard.

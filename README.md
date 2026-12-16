@@ -4,7 +4,9 @@ Standalone third-person Windows playtest. This directory is a separate Git repos
 
 ## Play
 
-Run `build\Ivo-3D-Other-Sleeve\IVO.exe` or extract `build\Ivo-3D-Other-Sleeve.zip` before launching. Keep all files together. See `PLAY.txt` for controls. Begin at the Conservatory, listen to Maren, follow the moths and use E at the east arch. Return to the hearth after each country; the mural and the Loom-Moth change with the story.
+Run `build\Ivo-3D-Rainkeeper\IVO.exe` or extract `build\Ivo-3D-Rainkeeper.zip` before launching. Keep all files together. See `PLAY.txt` for controls. Begin at the Conservatory, listen to Maren, follow the moths and use E at the east arch. Return to the hearth after each country; the mural and the Loom-Moth change with the story.
+
+Rainkeeper adds a left-hand grip to all vines and golden rings. Space catches, a second Space queues release. Still pages disables the tracking arc and hit kick. Listen at the far end of the Descent bell rail with the scale. Watch for the Quillback at the Ink desk: leap the line, move aside or interrupt with light.
 
 The Other Sleeve adds a field journal to the pause book. Look for a brass flower on the right as you enter the Descent. Turn objects over, and revisit their earlier rooms for traces. Progress is optional. For a quick evade press Q + Shift; catch an attack on a freshly raised cloak for a stronger immediate counter.
 
@@ -20,8 +22,8 @@ Open `game/project.godot` in Godot 4.7 stable (Forward+). The repository include
 Godot_v4.7-stable_win64_console.exe --headless --path game --import
 Godot_v4.7-stable_win64_console.exe --path game
 .\tools\package.ps1
-python -m zipfile -c build/Ivo-3D-Other-Sleeve.zip build/Ivo-3D-Other-Sleeve
-python -m zipfile -t build/Ivo-3D-Other-Sleeve.zip
+python -m zipfile -c build/Ivo-3D-Rainkeeper.zip build/Ivo-3D-Rainkeeper
+python -m zipfile -t build/Ivo-3D-Rainkeeper.zip
 ```
 
 Windows export requires 4.7 stable Windows x86_64 release templates. Close any running build before replacing or archiving it. The included preset exports all runtime resources (including chapters loaded by name) and excludes `qa/*` and the old story panels. The Windows EXE is unsigned. Build on a local machine; no hosted service is required. `licenses/` and `game/assets/audio/credits.json` travel with the build.
@@ -34,7 +36,7 @@ Run from the repository root in PowerShell. Expect explicit PASS markers, not ju
 
 ```powershell
 $godot = 'Godot_v4.7-stable_win64_console.exe'
-foreach ($case in 'campaign','shared','tended','story','menu','crossing','grove','flood','ascent','combat','finds','summit') {
+foreach ($case in 'campaign','shared','tended','story','menu','crossing','grove','flood','ascent','combat','finds','summit','hold') {
     $suite = if ($case -in 'shared','tended') { 'mercy' } else { $case }
     & $godot --headless --path game --fixed-fps 60 --quit-after 65000 --script "res://qa/$suite.gd" -- --qa "--$case"
     if ($LASTEXITCODE -ne 0) { throw "$case failed" }
@@ -47,7 +49,8 @@ foreach ($case in 'campaign','shared','tended','story','menu','crossing','grove'
 foreach ($test in 'atelier_check','landscape_check','scenery_smoke') {
     & $godot --headless --path game --quit-after 120 --script "../tools/$test.gd"
 }
-& $godot --headless --main-pack "$PWD/build/Ivo-3D-Other-Sleeve/IVO.pck" --fixed-fps 60 --quit-after 1800 --script "$PWD/tools/pack_check.gd" -- --qa
+& $godot --path game --fixed-fps 60 --disable-vsync --quit-after 3000 --script res://qa/hold.gd -- --qa
+& $godot --headless --main-pack "$PWD/build/Ivo-3D-Rainkeeper/IVO.pck" --fixed-fps 60 --quit-after 1800 --script "$PWD/tools/pack_check.gd" -- --qa
 python -B tools/pack_routes.py
 ```
 

@@ -530,6 +530,7 @@ def check_export(path):
     assert by_name["SleeveR"]["translation"][0] > 0
     assert by_name["Bonnet"]["translation"][2] < 0
     assert gltf["meshes"][by_name["HandR"]["mesh"]]["extras"]["targetNames"] == ["Uncurl"]
+    assert gltf["meshes"][by_name["HandL"]["mesh"]]["extras"]["targetNames"] == ["Grasp"]
     assert gltf["meshes"][by_name["HandR"]["mesh"]]["weights"] == [0]
     assert abs(by_name["Glass"]["translation"][1]+.305) < .0001
     assert len(gltf["images"]) == 1 and "bufferView" in gltf["images"][0]

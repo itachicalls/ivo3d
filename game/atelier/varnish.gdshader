@@ -167,17 +167,23 @@ void fragment() {
 	dye *= 1.0 + tooth * (terrain ? 0.12 : 0.19);
 	light += dye * (heat + 0.046) * ao;
 	if (weight <= 0.58) {
-		// The same triangles turn into silverpoint; gaps reveal the void.
-		vec3 bary = vec3(UV2, 1.0 - UV2.x - UV2.y);
-		vec3 distance_px = bary / max(fwidth(bary), vec3(0.00001));
-		if (COLOR.a < 0.25) { distance_px.y = 1000.0; }
-		else if (COLOR.a < 0.75) { distance_px.z = 1000.0; }
-		float line = min(distance_px.x, min(distance_px.y, distance_px.z));
-		float hatch = fract((paper.x - paper.y*0.55) * 16.0 + tooth * 0.22);
-		if (line > 0.65 && hatch > 0.08 + weight * 0.48) { discard; }
-		float mark = (1.0 - smoothstep(0.0, 0.82, line)) * 0.47 + edge*0.29;
-		dye = vec3(0.38, 0.49, 0.63) * (0.18 + mark);
-		light = vec3(0.54, 0.74, 0.85) * (0.11 + mark + weight*0.79 + tooth*0.15);
+		// An unfinished weaving, never the triangulation of the cliff.
+		// Trace the landing twice; let the threads unravel below its lip.
+		vec2 inset = footprint.xy - abs(point.xz);
+		float border = min(inset.x, inset.y);
+		float stitch = abs(abs(border - 0.105) - 0.064);
+		float seam = (1.0-smoothstep(0.012,0.025+min(fwidth(border),0.035),stitch))
+				* smoothstep(-0.12,-0.03,point.y);
+		float warp = point.x * 3.5 + point.z * 1.6 + sin(3.0*point.z)*0.3;
+		float weft = point.z * 2.4 - point.x * 1.9 + sin(3.0*point.x)*0.25;
+		vec2 thread = abs(fract(vec2(warp,weft) + 0.46*point.y + 0.053*tooth) - 0.5);
+		float lace = min(thread.x,thread.y);
+		float taper = smoothstep(-0.94,0.0,point.y + 0.14*tooth);
+		if (seam < 0.32 && lace > (0.026 + 0.18*weight)*taper) { discard; }
+		float mark = 0.26*edge + 0.25*taper + 0.18*tooth;
+		dye = vec3(0.22,0.34,0.51) * (0.19 + mark);
+		light = mix(vec3(0.28,0.56,0.65),vec3(0.95,0.74,0.45),seam)
+				* (0.065 + mark + weight*0.65 + seam*0.32);
 		metal = 0.0;
 		rough = 0.96;
 		ao = 1.0;

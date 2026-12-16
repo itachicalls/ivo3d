@@ -12,6 +12,13 @@ var shot := ""
 var place := ""
 var _age := 0.0
 var _hurt := 0.0
+var _source := Vector2.ZERO
+
+
+func struck(source: Vector2) -> void:
+	_source = source.normalized()
+	_hurt = 1.0
+	queue_redraw()
 
 
 func status(health: int, fuel: float, prompt: String, held: float) -> void:
@@ -19,8 +26,6 @@ func status(health: int, fuel: float, prompt: String, held: float) -> void:
 		return
 	if health < 0:
 		_hurt = 0.0
-	elif health < hp and not options.reduced_motion:
-		_hurt = 1.0
 	hp = health
 	soot = fuel
 	hint = prompt
@@ -56,7 +61,7 @@ func _process(delta: float) -> void:
 			place = ""
 		queue_redraw()
 	if _hurt > 0.0:
-		_hurt = maxf(0.0, _hurt - delta * 1.8)
+		_hurt = maxf(0.0, _hurt - delta * 1.35)
 		queue_redraw()
 
 
@@ -65,6 +70,8 @@ func _draw() -> void:
 		_dialogue()
 		return
 	if hp >= 0:
+		if _hurt > 0.0:
+			_bleed()
 		_porcelain()
 		_prompt()
 	if not place.is_empty():
@@ -73,6 +80,24 @@ func _draw() -> void:
 		paint(POOL, pos, Vector2(1980, 325), Color(NIGHT, opacity))
 		paint(MOTH, pos - Vector2(0, 54), Vector2(40, 35), Color(GOLD, opacity))
 		ink(place, pos, 57, Color(IVORY, opacity), true, 1080)
+
+
+func _bleed() -> void:
+	# A wash on the margin nearest the source, not a flash over the scene.
+	var wash := smoothstep(0, 0.88, _hurt) * (0.28 if options.reduced_motion else 0.57)
+	var center := bounds.get_center()
+	var extent := bounds.size * 0.5
+	var clear := Color("ae233e", 0.0)
+	for edge: Vector2 in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:
+		var weight := 0.18 + 0.82 * maxf(0, edge.dot(_source))
+		var side := edge.orthogonal() * extent
+		var rim := center + edge * extent
+		var inner := rim - edge * extent * 0.29
+		var dye := Color(clear, wash * weight)
+		draw_polygon([rim-side, rim+side, inner+side*0.71, inner-side*0.71],
+				[dye, dye, clear, clear])
+		if weight > 0.45:
+			paint(POOL, rim, Vector2(980, 550), Color("ed6938", wash * weight))
 
 
 func _porcelain() -> void:

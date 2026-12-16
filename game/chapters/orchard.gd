@@ -525,11 +525,11 @@ func _teach(d: float, jump: String, lantern: String, strike: String) -> void:
 			if d > 19 and d < 28:
 				_whisper("hint_thorns", "Hold %s on the thorns until they draw back." % lantern)
 			elif d > 30 and d < 39:
-				_whisper("hint_vine", "The vine swings onto the edge. Leap into it with %s. It will catch you. Leap again to let go." % jump)
+				_whisper("hint_vine", "Leap with %s to grasp the vine. Leap again to let go." % jump)
 		"tombs":
 			if d > 34 and d < 45 and not w.f.get("mantis_defeated", false):
 				_whisper("hint_mantis", "This one does not quiet. Hold %s to catch the blow, or strike." % guard)
 			elif d > 57 and d < 65 and w.f.get("moth_burst", false):
 				_whisper("hint_burst", "While you are in the air, press %s. The moths lift you a second time." % jump)
 			elif d > 68 and d < 78 and w.f.get("pendulum", false):
-				_whisper("hint_high_ring", "Leap near a ring of gold. The lantern will catch it. Leap again to let go.")
+				_whisper("hint_high_ring", "Leap to grasp the golden ring. Leap again to let go.")

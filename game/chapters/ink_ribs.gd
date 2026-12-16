@@ -21,6 +21,7 @@ var candles: Array[OmniLight3D] = []
 var relight := -1.0
 var librarian: Node3D
 var raft: StaticBody3D
+var furniture: Array[MeshInstance3D] = []
 
 
 func build(s) -> void:
@@ -49,6 +50,7 @@ func tick(dt: float) -> void:
 	_ring(dt)
 	var depth: float = -w.p.global_position.z
 	if w.room == "ink":
+		_clear_view(dt)
 		_read(dt, depth)
 	else:
 		_file(dt, depth)
@@ -105,6 +107,19 @@ func _ring(dt: float) -> void:
 			w.hint("Strike the chime with F to refill the lantern.")
 
 
+func _clear_view(dt: float) -> void:
+	# Keep the desk readable as an object of attention, but see through it
+	# when the camera retreats behind it during an encounter.
+	var eye: Vector3 = w.p.camera.global_position
+	var waist: Vector3 = w.p.position + Vector3.UP * 0.76
+	for piece in furniture:
+		if piece.transparency == 0 and eye.distance_squared_to(piece.global_position)>144:
+			continue
+		var bounds := piece.get_aabb()
+		var blocked := bounds.intersects_segment(piece.to_local(eye),piece.to_local(waist)) != null
+		piece.transparency = move_toward(piece.transparency,0.87 if blocked else 0.0,dt*5.4)
+
+
 func _ink() -> void:
 	w.bank(Vector3(0, 0, -5), Vector2(16, 22))
 	w.bank(Vector3(0, 0, -43.5), Vector2(16, 17))
@@ -115,13 +130,16 @@ func _ink() -> void:
 			Vector3(-5.6, 0, -48), Vector3(5.5, 0, -65)]:
 		var books = w.prop("book_stack", at, 2.25)
 		books.rotation.y = -signf(at.x) * 0.68
+		furniture.append(books.get_node("carving"))
 	var desk = w.prop("ink_desk", DESK, 1.6)
 	desk.rotation.y = 0.5
+	furniture.append(desk.get_node("carving"))
 	w.ask(desk, "The little desk", _desk)
 	_cinder(Vector3(0.85, 0, -9.6), "She read to me from this. She always stopped before the end.")
 	_chime(Vector3(-2.1, 0.75, -13.7))
 	w.foe("ink_blot", Vector3(2.5, 0, -6), "ink_blot_door")
-	w.foe("ink_blot", Vector3(-4.5, 0, -12), "ink_blot_desk")
+	# Keep the v1 encounter key and outcome, including already quieted desks.
+	w.foe("quillback", Vector3(-4.5, 0, -12), "ink_blot_desk")
 	w.foe("ink_blot", Vector3(3.4, 0, -14), "ink_blot_lip")
 
 	writing.stroke(Vector3(-0.6, 0, -19.75), Vector2(5, 4))

@@ -16,6 +16,8 @@ func carve(kind: String, art: Texture2D) -> ArrayMesh:
 		"gate": _gate()
 		"ring","perch_ring","ring_gold": _ring()
 		"vine": _vine()
+		"stirrup": _stirrup()
+		"tether": _tether()
 		"flower": _flower()
 		"bell": _bell(Vector3.ZERO,1.0)
 		"candle","candle_ink": _candle(Vector3.ZERO,1.0)
@@ -419,6 +421,40 @@ func _chime() -> void:
 		bead(center+Y*(end+0.034),Vector3(0.031,0.017,0.031),ICE,GLASS,0.24,8)
 	cord([Y*0.727,Y*0.028],0.005,0.005,BRASS)
 	bead(Y*0.148,Vector3(0.071,0.143,0.071),ICE,GLASS,0.48,7)
+
+
+func _stirrup() -> void:
+	# The glove's four closed finger pads are fitted to this cross-section.
+	cord([-X*0.107,X*0.107],0.0118,0.0118,Color("7d4439"),MATTE,0,16)
+	for side: int in [-1,1]:
+		var out := X*side
+		var end := out*0.098
+		cord([end,end+Y*0.053,out*0.083+Y*0.102,out*0.036+Y*0.144,Y*0.158],
+				0.012,0.007,BRASS,METAL,0.08,10)
+		for i in 3:
+			hoop(out*(0.065+0.01*i),Y*0.013,Z*0.013,0.0026,GOLD,METAL,0.21,12)
+		bead(end,Vector3.ONE*0.018,GOLD,METAL,0.1)
+		bead(end+Z*0.012,Vector3.ONE*0.009,ICE,GLASS,0.32)
+	hoop(Y*0.166,Y*0.024,Z*0.017,0.007,GOLD,METAL)
+
+
+func _tether() -> void:
+	# Unit span under tension, with both ends centred on their ferrules.
+	cord([Vector3.ZERO,Y],0.022,0.034,Color("395155"),MATTE,0,10)
+	for n in 3:
+		var strand := PackedVector3Array()
+		for i in 97:
+			var t := i/96.0
+			var angle := TAU*(8.0*t+n/3.0)
+			strand.append(Y*t+(X*cos(angle)+Z*sin(angle))*(0.02+0.011*t))
+		cord(strand,0.008,0.011,BRASS if n==0 else Color("739586"),MATTE,0.0,5)
+	for i in 13:
+		var axis := X.rotated(Y,i*2.4)
+		var p := Y*(0.07+0.064*i)+axis*0.021
+		var tip := p+axis*0.074-Y*0.004
+		cord([p,tip],0.006,0.003,BARK)
+		leaf(tip,axis*rng.randf_range(0.075,0.17)-Y*0.013,
+				Y.cross(axis)*0.058,Y*0.003,Color("325257"),Color("a5c995"))
 
 
 func _vine() -> void:

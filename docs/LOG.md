@@ -1,5 +1,16 @@
 # Production record · Windows cinematic edition
 
+## Rainkeeper · traversal and response
+
+2026-12-16 · Separate Windows package `build/Ivo-3D-Rainkeeper/`, based on `5845a8e`. The earlier build remains available. Same 3D profile schema; no new required flags or changes to the 2D project.
+
+* Rebuilt the left glove with a closed shape fitted to the 23.6 mm bar. During a catch the hand reaches up before the fingers close. The hand sockets drive the hinged brass handle and lamp; the angled tether spans the remaining distance to the branch. The shoulder, knees, cloak and lantern follow travel and unwind into the normal jump pose. The controller keeps its original arc, waiting state, queued release and landing velocities.
+* Damage now has an initial directional recoil, catching step and lowered brace, then recovers over 0.76 s. The mask margin points toward the source, and the rim of the costume warms briefly. Feedback is triggered by accepted damage, not by loading a lower saved HP value. Still pages skips the tracking arc, impact kick and rapid flinch, retaining the margin, a gentler brace and a steady costume tint.
+* Rainkeeper uses the small moth rig. Listen beyond the Descent bells after finding the scale to hear the three notes; the player must still strike the bells. After tuning, meet her again at the Glade clasp. Bell eyes stay pinned and memory platforms use a silver and amber weave instead of mesh edges. The desk Quillback uses the Ink Blot rig with moving nib fans and a low line attack. It retains `ink_blot_desk` and its existing kept flag. The desk prompt no longer covers the windup meter, and foreground furniture fades when it blocks Ivo.
+* QA: `qa/hold.gd` drives both directions on a vine and ring, checks bar centre and axis, closed fingers and right-hand lamp contact on 484 loaded frames, then checks the landing. It also covers an interrupted crossing, a live projectile, immunity, guard, reduced motion, the three demonstration notes, the desk warning and occlusion, jumping a line without immunity and calming the Quillback. Source tests passed; 223 moving joints checked across the keeper and cast entries. The video is a staged gameplay test, not a continuous campaign or a performance benchmark.
+
+* Final export: `PACK_ROUTES_OK 13`, including Begin → Spoken, Shared and Tended with no revisions, 150 discovery checks and the summit retry/Continue test. `PACK_OK` loaded all 15 rooms and 15 film sets. Repeated the hold test with Vulkan on the exported PCK and inspected the grip, regular camera, damage, Rainkeeper and Quillback. ZIP passed integrity testing. Tests used installed Godot with the shipped pack and disposable saves, not a fresh-machine run of the unsigned Windows launcher. Controller comfort, human pacing and release gates below remain open.
+
 ## The Other Sleeve · expanded playtest
 
 2026-12-16 · Built separately in `build/Ivo-3D-Other-Sleeve/` from the 1.1 checkpoint `4f51dfb`. See `EXPANSION.md` for the region survey and pre-production proposal. Same seven regions, 15 rooms, original film sets, Tended action and Spoken/Shared predicate. No changes in the 2D tree. All test runs used disposable profiles.

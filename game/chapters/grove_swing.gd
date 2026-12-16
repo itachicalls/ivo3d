@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The endpoints are on *solid ground*, inset from the two lips. A rider
 ## can wait over either bank. A second leap in transit queues the dismount.
-const HANG := 1.82
+const REST_HEIGHT := 1.83
 const LIFT := 0.94
 const FLIGHT := 1.95
 
@@ -12,6 +12,7 @@ var crown: Vector3
 var gold: bool
 var stem: Node3D
 var grip: Node3D
+var bar: Node3D
 var pool: OmniLight3D
 var phase := 0.0
 var riding := false
@@ -21,6 +22,8 @@ var _catch_offset := Vector3.ZERO
 var _last_feet := Vector3.ZERO
 var _release := false
 var _land_first := false
+var _return := 0.0
+var _depart := Transform3D.IDENTITY
 
 
 func _init(s, first: Vector3, second: Vector3, ring := false) -> void:
@@ -29,10 +32,9 @@ func _init(s, first: Vector3, second: Vector3, ring := false) -> void:
 	gold = ring
 	crown = a.lerp(b, 0.5)
 	crown.y = maxf(a.y, b.y) + 10.8
-	stem = s.prop("vine", crown, 1.0)
-	grip = s.prop("ring_gold" if gold else "fruit", a, 1.14 if gold else 0.64)
-	if gold:
-		grip.rotation.y = -PI * 0.26
+	stem = s.prop("tether", crown, 1.0)
+	bar = s.prop("stirrup", a, 1.0)
+	grip = s.prop("ring_gold" if gold else "fruit", a, 0.86 if gold else 0.49)
 	pool = s.light(a, "ffd27a" if gold else "9aebdd", 1.2, 4.2)
 	_pose(s, _arc(0.0))
 
@@ -47,14 +49,32 @@ func _arc(t: float) -> Vector3:
 
 func _pose(s, feet: Vector3) -> void:
 	var active: bool = not gold or s.f.get("pendulum", false)
-	var hand := feet + Vector3.UP * HANG
-	grip.position = hand - Vector3.UP * (0.33 if gold else 0.17)
-	var knot := grip.position + Vector3.UP * (1.04 if gold else 0.57)
+	var side := (b - a).cross(Vector3.UP).normalized()
+	var hand := feet + Vector3.UP * REST_HEIGHT
+	var axis := side
+	if riding:
+		# The controller has already posed the glove for this physics frame.
+		# Meet the open palm in flight, then lock both bar position and axis.
+		var model = s.p.model
+		var contact: float = model.contact_weight()
+		hand = _depart.origin
+		hand = hand.lerp(model.hand_position(false), contact)
+		var across: Vector3 = model.bar_axis()
+		if across.dot(side) < 0:
+			across = -across
+		axis = side.lerp(across, contact).normalized()
+	var up := (crown - hand).normalized()
+	var normal := axis.cross(up).normalized()
+	var mount := Transform3D(Basis(axis, normal.cross(axis), normal), hand)
+	bar.global_transform = mount.interpolate_with(_depart, smoothstep(0, 1, _return))
+	var swivel := bar.to_global(Vector3.UP * 0.158)
+	var line := (crown - swivel).normalized()
+	var face := side.cross(line).normalized()
+	grip.global_transform = Transform3D(Basis(line.cross(face), line, face), swivel)
+	var knot := swivel + line * (0.79 if gold else 0.42)
 	var rope := crown - knot
-	stem.position = knot
-	stem.quaternion = Quaternion(Vector3.UP, rope.normalized())
-	stem.scale = Vector3(2.8, rope.length(), 2.8)
-	pool.position = hand
+	stem.global_transform = Transform3D(grip.global_basis.scaled_local(Vector3(1, rope.length(), 1)), knot)
+	pool.position = swivel + line * 0.21
 	pool.light_energy = (1.45 + 0.32 * sin(s.time * 4.4)) if active else 0.0
 	s.art.charge(grip, 1.0 if active else 0.0)
 
@@ -63,8 +83,9 @@ func tick(s, dt: float, jump: String, free: bool) -> void:
 	var feet: Vector3 = s.p.global_position
 	if riding:
 		# Revision replaces the player's position; never pull them back out.
-		if feet.distance_squared_to(_last_feet) > 1.0:
+		if not s.p.model.suspended or feet.distance_squared_to(_last_feet) > 1.0:
 			riding = false
+			s.p.let_go()
 			return
 		_ride(s, dt, jump)
 		return
@@ -81,6 +102,7 @@ func tick(s, dt: float, jump: String, free: bool) -> void:
 	if near_lip:
 		rest = 1.0 if reverse else 0.0
 	phase = move_toward(phase, rest, dt * (2.7 if near_lip else 0.65))
+	_return = maxf(0.0, _return - dt * 3.5)
 	_pose(s, _arc(phase))
 	if not near_lip or _land_first:
 		return
@@ -88,7 +110,7 @@ func tick(s, dt: float, jump: String, free: bool) -> void:
 		s.hint("A ring of gold. The lantern does not know how to catch it.")
 		return
 	if s.p.is_on_floor():
-		s.hint(("Leap with %s. The lantern will catch the ring." if gold else
+		s.hint(("Leap with %s to grasp the ring." if gold else
 			"Leap with %s. The vine will catch you.") % jump)
 		return
 	# Catch the jump, not a walk off the bank or a leap back into the room.
@@ -97,6 +119,9 @@ func tick(s, dt: float, jump: String, free: bool) -> void:
 	if depth > 2.25 or offset.y < 0.08:
 		return
 	riding = true
+	_depart = bar.global_transform
+	s.p.suspend(along, 0.0, s.g.book.options.reduced_motion)
+	_return = 0.0
 	_from_b = reverse
 	_release = false
 	_elapsed = 0.0
@@ -115,11 +140,11 @@ func _ride(s, dt: float, jump: String) -> void:
 	if _from_b:
 		phase = 1.0 - phase
 	_last_feet = _arc(phase) + _catch_offset * (1.0 - smoothstep(0.0, 0.32, _elapsed))
-	_pose(s, _last_feet)
 	s.p.global_position = _last_feet
 	s.p.velocity = Vector3.ZERO
 	var direction := ((a - b) if _from_b else (b - a)) * Vector3(1, 0, 1)
-	s.p.facing = direction.normalized()
+	s.p.suspend(direction, t, s.g.book.options.reduced_motion)
+	_pose(s, _last_feet)
 	if Input.is_action_just_pressed("jump"):
 		_release = true
 	if t < 1.0:
@@ -129,6 +154,9 @@ func _ride(s, dt: float, jump: String) -> void:
 		s.hint("Leap with %s to let go." % jump)
 		return
 	riding = false
+	s.p.let_go()
+	_depart = bar.global_transform
+	_return = 1.0
 	_land_first = true
 	s.p.bounce(3.8 if gold else 2.0)
 	s.p.velocity += direction.normalized() * (4.2 if gold else 2.0)

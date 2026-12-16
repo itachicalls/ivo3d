@@ -207,7 +207,7 @@ func _end_song(true_verse: bool) -> void:
 func _pendulum() -> void:
 	w.sound("ring_catch")
 	signs.burst(ring.grip.position, Signs.GOLD, 2.1)
-	w.note("Lantern Pendulum  ·  Leap near a ring of gold. The lantern will catch it. Leap again to let go.", 6)
+	w.note("Lantern Pendulum  ·  Leap to grasp a ring of gold. Leap again to let go.", 6)
 
 
 func _fold() -> void:

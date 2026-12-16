@@ -185,24 +185,31 @@ def glove(obj, leather, uv, carrying):
             if closed:
                 # Soft contact constraint: compress the pads against the bar
                 # with 0.12 mm of purchase, easing into the uncompressed skin.
-                y, z = v.co.y+.016, v.co.z+.081
+                # The free glove is mirrored and turned a quarter turn.
+                # Its hanging bar runs on Blender Y, the lamp bar on X.
+                y = (v.co.y if carrying else -v.co.x)+.016
+                z = v.co.z+.081
                 r = hypot(y, z)
                 if r < .01246:
                     t = max(0., (r-.0109)/.00156)
                     factor = (.01168+.00078*t*t)/r
-                    v.co.y = y*factor-.016
+                    if carrying:
+                        v.co.y = y*factor-.016
+                    else:
+                        v.co.x = .016-y*factor
                     v.co.z = z*factor-.081
         result.attributes.remove(guide)
         result.update()
         if closed:
             for i in range(4):
-                nearest = min(hypot(v.co.y+.016, v.co.z+.081) for v in result.vertices
-                              if abs(v.co.x+.0315-.021*i) < .007)
+                nearest = min(hypot((v.co.y if carrying else -v.co.x)+.016, v.co.z+.081)
+                              for v in result.vertices
+                              if abs((v.co.x if carrying else -v.co.y)+.0315-.021*i) < .007)
                 assert .01167 <= nearest < .01199, (i, nearest)
         return result
 
     surface = cage(carrying)
-    relaxed = cage(False) if carrying else None
+    alternate = cage(not carrying)
     obj.data = surface
     surface.name = obj.name
     surface.materials.append(leather)
@@ -212,10 +219,9 @@ def glove(obj, leather, uv, carrying):
     for loop in surface.loops:
         x, y, z = surface.vertices[loop.vertex_index].co
         layer.data[loop.index].uv = uv(9, .5+(x-.43*y)*5.6, .27-3.9*z+1.45*y)
-    if carrying:
-        obj.shape_key_add(name="Basis")
-        key = obj.shape_key_add(name="Uncurl")
-        key.value = 0.
-        assert len(key.data) == len(relaxed.vertices)
-        for p, v in zip(key.data, relaxed.vertices):
-            p.co = v.co
+    obj.shape_key_add(name="Basis")
+    key = obj.shape_key_add(name="Uncurl" if carrying else "Grasp")
+    key.value = 0.
+    assert len(key.data) == len(alternate.vertices)
+    for p, v in zip(key.data, alternate.vertices):
+        p.co = v.co

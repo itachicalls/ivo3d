@@ -210,7 +210,9 @@ func hurt(from:Vector3) -> void:
 	if direction.is_zero_approx():
 		direction = -p.facing
 	var still:bool = g.book.options.reduced_motion
-	p.model.flinch(direction,still)
+	p.flinch(direction,still)
+	var view:Basis = p.camera.global_basis
+	g.book.struck(Vector2(-direction.dot(view.x), -direction.dot(view.z)))
 	if not still:
 		foes.fx.burst(p.global_position + Vector3.UP * 0.93,foes.fx.ROSE,0.66,direction)
 	if g.hp <= 0:
