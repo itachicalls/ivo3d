@@ -1,0 +1,125 @@
+Ivo and the Glass Orchard - 3D
+Third-party credits and licenses
+
+These notices apply to the named components, not to the game as a whole.
+The accompanying credits.json lists the original recording URLs and the
+game cues derived from each recording. No endorsement is implied.
+
+MUSIC
+
+Scott Buckley - https://www.scottbuckley.com.au/
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes to all tracks for the game: gain adjusted for loudness and peak
+headroom, converted from MP3 to 44.1 kHz Ogg Vorbis and synchronized with
+gameplay. Playback may loop, fade or crossfade between tracks.
+
+'And Then We Rest' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/and-then-we-rest/
+
+'In This Moment' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/in-this-moment/
+
+'Memories Of Stone' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/memories-of-stone/
+
+'Penumbra' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/penumbra/
+
+'The Weight of Air - Anabasis I' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/anabasis-i/
+
+'The Weight of Air - Katabasis I' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/katabasis-i/
+
+'Unraveling' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/unraveling/
+
+'Wildflowers' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/wildflowers/
+
+'With These Hands' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/with-these-hands/
+
+SOUND EFFECTS AND AMBIENCE
+
+Source recordings listed as CC0 1.0 Universal in the audio manifest:
+https://creativecommons.org/publicdomain/zero/1.0/
+Recordings were edited, pitched, filtered, layered or looped as needed
+for the game's effects and ambience.
+
+AntumDeluge - Large Wings Flap
+https://opengameart.org/content/large-wings-flap
+
+artisticdude - RPG Sound Pack
+https://opengameart.org/content/rpg-sound-pack
+
+artisticdude - Swishes Sound Pack
+https://opengameart.org/content/swishes-sound-pack
+
+bart - Heartbeat sounds
+https://opengameart.org/content/heartbeat-sounds
+
+Independent.nu - Dripping water loop
+https://opengameart.org/content/dripping-water-loop
+
+JaggedStone - Loopable Dungeon Ambience
+https://opengameart.org/content/loopable-dungeon-ambience
+
+jcpmcdonald - Skippy Fish Water Sound Collection
+https://opengameart.org/content/skippy-fish-water-sound-collection
+
+Kenney - 50 RPG sound effects
+https://opengameart.org/content/50-rpg-sound-effects
+
+PWL - Bell dings/chimes
+https://opengameart.org/content/bell-dingschimes
+
+Rango Mango - Solo Seagull Sound Effects
+https://opengameart.org/content/solo-seagull-sound-effects
+
+rubberduck - 100 CC0 SFX
+https://opengameart.org/content/100-cc0-sfx
+
+rubberduck - 100 CC0 SFX #2
+https://opengameart.org/content/100-cc0-sfx-2
+
+rubberduck - 100 CC0 metal and wood SFX
+https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+
+rubberduck - 40 CC0 water / splash / slime SFX
+https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+
+rubberduck - 75 CC0 breaking / falling / hit sfx
+https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+
+rubberduck - 80 CC0 RPG SFX
+https://opengameart.org/content/80-cc0-rpg-sfx
+
+rubberduck - 80 CC0 creature SFX
+https://opengameart.org/content/80-cc0-creature-sfx
+
+SketchMan3 - wind whoosh loop
+https://opengameart.org/content/wind-whoosh-loop
+
+TinyWorlds - Forest Ambience
+https://opengameart.org/content/forest-ambience
+
+Wolfgang_ - Crickets Ambient Noise - loopable
+https://opengameart.org/content/crickets-ambient-noise-loopable
+
+TYPEFACE
+
+Cormorant Garamond Regular and Italic, designed by Christian Thalmann.
+Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+SIL Open Font License 1.1 - see Cormorant-OFL.txt.
+https://github.com/google/fonts/blob/main/ofl/cormorantgaramond/OFL.txt
+
+ENGINE
+
+Godot Engine 4.7 stable - MIT License, see Godot-MIT.txt.
+https://godotengine.org/license/
+Engine contributors: https://github.com/godotengine/godot/blob/4.7-stable/AUTHORS.md
+Third-party components bundled with Godot have separate copyright notices
+and license terms: https://github.com/godotengine/godot/blob/4.7-stable/COPYRIGHT.txt

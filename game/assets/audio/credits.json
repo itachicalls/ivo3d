@@ -1,0 +1,574 @@
+{
+ "note": "Every recording in the game. Music is Creative Commons Attribution 4.0 (credit required); effects and ambience are CC0.",
+ "music_attribution": [
+  "'And Then We Rest' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'In This Moment' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'Memories Of Stone' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'Penumbra' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'The Weight of Air - Anabasis I' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'The Weight of Air - Katabasis I' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'Unraveling' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'Wildflowers' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au",
+  "'With These Hands' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+ ],
+ "recordings": [
+  {
+   "id": "buckley_rest",
+   "title": "And Then We Rest",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/and-then-we-rest/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/11/AndThenWeRest.mp3",
+   "used_in": [
+    "music_rest"
+   ]
+  },
+  {
+   "id": "buckley_moment",
+   "title": "In This Moment",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/in-this-moment/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/08/InThisMoment.mp3",
+   "used_in": [
+    "music_moment"
+   ]
+  },
+  {
+   "id": "buckley_stone",
+   "title": "Memories Of Stone",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/memories-of-stone/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/02/MemoriesOfStone.mp3",
+   "used_in": [
+    "music_stone"
+   ]
+  },
+  {
+   "id": "buckley_penumbra",
+   "title": "Penumbra",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/penumbra/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2025/07/Penumbra.mp3",
+   "used_in": [
+    "music_penumbra"
+   ]
+  },
+  {
+   "id": "buckley_anabasis",
+   "title": "The Weight of Air - Anabasis I",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/anabasis-i/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/09/Anabasis_I.mp3",
+   "used_in": [
+    "music_anabasis"
+   ]
+  },
+  {
+   "id": "buckley_katabasis",
+   "title": "The Weight of Air - Katabasis I",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/katabasis-i/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/09/Katabasis_I.mp3",
+   "used_in": [
+    "music_katabasis"
+   ]
+  },
+  {
+   "id": "buckley_unraveling",
+   "title": "Unraveling",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/unraveling/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/05/Unraveling.mp3",
+   "used_in": [
+    "music_unraveling"
+   ]
+  },
+  {
+   "id": "buckley_wildflowers",
+   "title": "Wildflowers",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/wildflowers/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2025/12/Wildflowers.mp3",
+   "used_in": [
+    "music_wildflowers"
+   ]
+  },
+  {
+   "id": "buckley_hands",
+   "title": "With These Hands",
+   "author": "Scott Buckley",
+   "licence": "CC BY 4.0",
+   "page": "https://www.scottbuckley.com.au/library/with-these-hands/",
+   "file": "https://www.scottbuckley.com.au/library/wp-content/uploads/2026/06/WithTheseHands.mp3",
+   "used_in": [
+    "music_hands"
+   ]
+  },
+  {
+   "id": "antum_wings",
+   "title": "Large Wings Flap",
+   "author": "AntumDeluge",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/large-wings-flap",
+   "file": "https://opengameart.org/sites/default/files/wings_flap_large.zip",
+   "used_in": [
+    "burst",
+    "flutter",
+    "guard_up",
+    "wing"
+   ]
+  },
+  {
+   "id": "dude_rpg",
+   "title": "RPG Sound Pack",
+   "author": "artisticdude",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/rpg-sound-pack",
+   "file": "https://opengameart.org/sites/default/files/rpg_sound_pack.zip",
+   "used_in": [
+    "beetle_flip",
+    "burst",
+    "chor_song",
+    "clang",
+    "coat",
+    "guard_block",
+    "guard_up",
+    "heron_thrust",
+    "ring_catch",
+    "song_loop",
+    "strike_3"
+   ]
+  },
+  {
+   "id": "dude_swish",
+   "title": "Swishes Sound Pack",
+   "author": "artisticdude",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/swishes-sound-pack",
+   "file": "https://opengameart.org/sites/default/files/swishes.zip",
+   "used_in": [
+    "heron_thrust",
+    "jump",
+    "mantis_swing",
+    "pogo",
+    "ring_let",
+    "strike_1",
+    "strike_2",
+    "strike_3",
+    "throw",
+    "vine_let"
+   ]
+  },
+  {
+   "id": "bart_heart",
+   "title": "Heartbeat sounds",
+   "author": "bart",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/heartbeat-sounds",
+   "file": "https://opengameart.org/sites/default/files/heartbeat_slow_0.wav",
+   "used_in": [
+    "birth",
+    "seed",
+    "tension"
+   ]
+  },
+  {
+   "id": "indep_drip",
+   "title": "Dripping water loop",
+   "author": "Independent.nu",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/dripping-water-loop",
+   "file": "https://opengameart.org/sites/default/files/atmosbasement.mp3_.flac",
+   "used_in": [
+    "air_aviary",
+    "air_tombs"
+   ]
+  },
+  {
+   "id": "jagged_dungeon",
+   "title": "Loopable Dungeon Ambience",
+   "author": "JaggedStone",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/loopable-dungeon-ambience",
+   "file": "https://opengameart.org/sites/default/files/dungeon_ambient_1_0.ogg",
+   "used_in": [
+    "air_aviary",
+    "air_tombs"
+   ]
+  },
+  {
+   "id": "jcp_reentry",
+   "title": "Skippy Fish Water Sound Collection",
+   "author": "jcpmcdonald",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/skippy-fish-water-sound-collection",
+   "file": "https://opengameart.org/sites/default/files/waterReentry.wav",
+   "used_in": [
+    "splash"
+   ]
+  },
+  {
+   "id": "jcp_water",
+   "title": "Skippy Fish Water Sound Collection",
+   "author": "jcpmcdonald",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/skippy-fish-water-sound-collection",
+   "file": "https://opengameart.org/sites/default/files/water.wav",
+   "used_in": [
+    "splash"
+   ]
+  },
+  {
+   "id": "kenney_rpg",
+   "title": "50 RPG sound effects",
+   "author": "Kenney",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/50-rpg-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "used_in": [
+    "jump",
+    "land",
+    "page",
+    "step_soil",
+    "step_stone",
+    "ui_back",
+    "ui_move",
+    "vine_catch",
+    "vine_let"
+   ]
+  },
+  {
+   "id": "pwl_bell1",
+   "title": "Bell dings/chimes",
+   "author": "PWL",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/bell-dingschimes",
+   "file": "https://opengameart.org/sites/default/files/bell_ding1.wav",
+   "used_in": [
+    "beam_on",
+    "bell",
+    "birth",
+    "calm",
+    "whisper"
+   ]
+  },
+  {
+   "id": "pwl_bell2",
+   "title": "Bell dings/chimes",
+   "author": "PWL",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/bell-dingschimes",
+   "file": "https://opengameart.org/sites/default/files/bell_ding2.wav",
+   "used_in": [
+    "bell",
+    "birth",
+    "burst",
+    "flower",
+    "freeze",
+    "fruit",
+    "glint",
+    "revise",
+    "ring_catch",
+    "span",
+    "ui_ok",
+    "verger_bell"
+   ]
+  },
+  {
+   "id": "pwl_bell3",
+   "title": "Bell dings/chimes",
+   "author": "PWL",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/bell-dingschimes",
+   "file": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "used_in": [
+    "beam_loop",
+    "bell",
+    "bell_ring",
+    "birth",
+    "mirror"
+   ]
+  },
+  {
+   "id": "pwl_bell4",
+   "title": "Bell dings/chimes",
+   "author": "PWL",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/bell-dingschimes",
+   "file": "https://opengameart.org/sites/default/files/bell_ding4.wav",
+   "used_in": [
+    "birth",
+    "calm",
+    "pane_listen",
+    "seed"
+   ]
+  },
+  {
+   "id": "gull_ambient_3",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Ambient%203.wav",
+   "used_in": [
+    "gull_cry"
+   ]
+  },
+  {
+   "id": "gull_ambient_5",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Ambient%205.wav",
+   "used_in": [
+    "gull_cry"
+   ]
+  },
+  {
+   "id": "gull_big_ambient",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Big%20Ambient.wav",
+   "used_in": [
+    "gull_cry"
+   ]
+  },
+  {
+   "id": "gull_hit_3",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Hit%203.wav",
+   "used_in": [
+    "gull_dive"
+   ]
+  },
+  {
+   "id": "gull_death_1",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Death%201.wav",
+   "used_in": [
+    "gull_die"
+   ]
+  },
+  {
+   "id": "gull_death_3",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Death%203.wav",
+   "used_in": [
+    "gull_die"
+   ]
+  },
+  {
+   "id": "gull_ambient_1",
+   "title": "Solo Seagull Sound Effects",
+   "author": "Rango Mango",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/solo-seagull-sound-effects",
+   "file": "https://opengameart.org/sites/default/files/Seagull%20Ambient%201.wav",
+   "used_in": [
+    "gull_far"
+   ]
+  },
+  {
+   "id": "duck_100",
+   "title": "100 CC0 SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/100-cc0-sfx",
+   "file": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+   "used_in": [
+    "bell_ring",
+    "door",
+    "freeze",
+    "fruit",
+    "gate",
+    "hurt",
+    "letter",
+    "mirror",
+    "page",
+    "pane_dark",
+    "pear_hit",
+    "thaw"
+   ]
+  },
+  {
+   "id": "duck_100b",
+   "title": "100 CC0 SFX #2",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/100-cc0-sfx-2",
+   "file": "https://opengameart.org/sites/default/files/sfx_100_v2.zip",
+   "used_in": [
+    "air_aviary",
+    "chor_gust",
+    "chor_shard",
+    "guard_block",
+    "gull_dive",
+    "hit",
+    "shard_hit",
+    "step_stone",
+    "step_wet",
+    "step_wood",
+    "whisper"
+   ]
+  },
+  {
+   "id": "duck_metal",
+   "title": "100 CC0 metal and wood SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+   "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+   "used_in": [
+    "door",
+    "pear_root"
+   ]
+  },
+  {
+   "id": "duck_water",
+   "title": "40 CC0 water / splash / slime SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+   "file": "https://opengameart.org/sites/default/files/water-splash-slime-sfx.zip",
+   "used_in": [
+    "air_aviary",
+    "bell_ring",
+    "splash",
+    "thaw"
+   ]
+  },
+  {
+   "id": "duck_break",
+   "title": "75 CC0 breaking / falling / hit sfx",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+   "file": "https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip",
+   "used_in": [
+    "beetle_flip",
+    "birth",
+    "clang",
+    "freeze",
+    "gate",
+    "glass_fall",
+    "guard_block",
+    "hit",
+    "hurt",
+    "land",
+    "mantis_die",
+    "pear_root",
+    "pogo",
+    "revise",
+    "shard_hit",
+    "shatter",
+    "span",
+    "vine_catch"
+   ]
+  },
+  {
+   "id": "duck_rpg",
+   "title": "80 CC0 RPG SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/80-cc0-rpg-sfx",
+   "file": "https://opengameart.org/sites/default/files/80-CC0-RPG-SFX_0.zip",
+   "used_in": [
+    "chor_shard",
+    "door",
+    "gate",
+    "glint",
+    "heron_thrust",
+    "mantis_swing",
+    "pear_groan",
+    "pogo",
+    "ring_catch",
+    "ring_let",
+    "seed",
+    "shard_take",
+    "strike_1",
+    "strike_2",
+    "wick_hurt"
+   ]
+  },
+  {
+   "id": "duck_creature",
+   "title": "80 CC0 creature SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/80-cc0-creature-sfx",
+   "file": "https://opengameart.org/sites/default/files/80-CC0-creature-SFX_0.zip",
+   "used_in": [
+    "beetle_charge",
+    "beetle_voice",
+    "chor_cry",
+    "heron_voice",
+    "mantis_die",
+    "mantis_voice",
+    "moth_voice",
+    "pear_groan",
+    "pear_hit",
+    "wick_hurt",
+    "wick_pounce",
+    "wick_spit",
+    "wick_voice"
+   ]
+  },
+  {
+   "id": "sketch_wind",
+   "title": "wind whoosh loop",
+   "author": "SketchMan3",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/wind-whoosh-loop",
+   "file": "https://opengameart.org/sites/default/files/wind%20woosh%20loop.ogg",
+   "used_in": [
+    "air_aviary",
+    "air_hall",
+    "air_orchard",
+    "chor_gust"
+   ]
+  },
+  {
+   "id": "tiny_forest",
+   "title": "Forest Ambience",
+   "author": "TinyWorlds",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/forest-ambience",
+   "file": "https://opengameart.org/sites/default/files/Forest_Ambience.mp3",
+   "used_in": [
+    "air_hall",
+    "air_orchard"
+   ]
+  },
+  {
+   "id": "wolf_crickets",
+   "title": "Crickets Ambient Noise - loopable",
+   "author": "Wolfgang_",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/crickets-ambient-noise-loopable",
+   "file": "https://opengameart.org/sites/default/files/crickets_1.mp3",
+   "used_in": [
+    "air_hall",
+    "air_orchard"
+   ]
+  }
+ ]
+}

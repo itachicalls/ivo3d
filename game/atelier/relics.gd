@@ -1,0 +1,578 @@
+extends "hand.gd"
+## One carving per kind. The same mesh is instanced at every visit to a room.
+
+var painting := ""
+var projection := Vector4(1,1,0.5,1)
+
+
+func carve(kind: String, art: Texture2D) -> ArrayMesh:
+	rng.seed = hash(kind)
+	match kind:
+		"pear": _pear()
+		"fruit","fruit_dark","lantern": _glass(kind)
+		"seed","light_seed": _seed()
+		"mirror": _mirror()
+		"arch": _arch()
+		"gate": _gate()
+		"ring","perch_ring","ring_gold": _ring()
+		"vine": _vine()
+		"flower": _flower()
+		"bell": _bell(Vector3.ZERO,1.0)
+		"candle","candle_ink": _candle(Vector3.ZERO,1.0)
+		"chime": _chime()
+		"cage": _cage()
+		"shard": _amber()
+		"glint": _glint()
+		"wax_seal": _seal()
+		"pressed_page": _page()
+		"ink_desk": _desk()
+		"nursery_crib": _crib()
+		_:
+			if not art:
+				return null
+			_relief(kind, art.get_size().aspect())
+	return bake()
+
+
+func _roots(p: Vector3, radius: float, count: int) -> void:
+	for i in count:
+		var a := TAU*i/count
+		var radial := Vector3(cos(a),0,sin(a))
+		var cross_axis := Y.cross(radial)
+		var end := radius*rng.randf_range(0.64,1.08)
+		var path := PackedVector3Array()
+		for j in 8:
+			var t := j/7.0
+			path.append(p + radial*end*(0.13+0.87*t) + Y*radius*(0.31*pow(1-t,3)+0.026*sin(11*t+a)+0.03)
+				+ cross_axis*radius*0.079*sin(t*9+a))
+		cord(path,radius*0.089,radius*0.005,tint(BARK.lightened(0.12),0.22))
+		cord([path[3],path[4]+cross_axis*radius*0.14,path[6]+cross_axis*radius*0.17],radius*0.03,0.001,BRASS)
+
+
+func _pear() -> void:
+	painting = "characters/pear"
+	projection = Vector4(1.41,0.995,0.51,1.0)
+	_roots(Vector3.ZERO,0.34,17)
+	# Two incomplete skins: a copper-black interior and individual broken
+	# panes pulled away from a common seam. Leave the heart open to the eye.
+	var profile := [Vector2(0.072,0.0),Vector2(0.099,0.113),Vector2(0.158,0.201),
+		Vector2(0.269,0.267),Vector2(0.389,0.281),Vector2(0.49,0.252),
+		Vector2(0.626,0.184),Vector2(0.736,0.144),Vector2(0.837,0.115),
+		Vector2(0.881,0.069),Vector2(0.864,0)]
+	var inner := []
+	for r: Vector2 in profile:
+		inner.append(Vector2(r.x,r.y*0.916))
+	turn(Vector3.ZERO,inner,Color("572e24"),METAL,0.014,32)
+	# Recess the ember behind the broken lip, following its taper.
+	var ember := [Vector2(0.248,0.209),Vector2(0.329,0.258),Vector2(0.403,0.273),
+		Vector2(0.48,0.243),Vector2(0.561,0.206),Vector2(0.611,0.155)]
+	turn(Vector3.ZERO,ember,Color("b15618"),PLATE,0.41,32)
+	bead(Vector3(0,0.403,0.251),Vector3(0.047,0.068,0.025),FLAME,LIVING,0.77,10)
+	var opening := [0.0,0.024,0.021,0.084,0.425,0.276,0.034,0.018,0.014,0.016,0.0]
+	var previous := PackedVector3Array()
+	for j in profile.size():
+		var row := PackedVector3Array()
+		var r: Vector2 = profile[j]
+		var drift := rng.randf_range(-0.075,0.075)
+		for i in 17:
+			var a := lerpf(opening[j],TAU-opening[j],i/16.0)+drift
+			if i>0 and i<16:
+				a += rng.randf_range(-0.094,0.094)
+			var h := r.x + (rng.randf_range(-0.024,0.024) if j>1 and j<9 else 0.0)
+			row.append(Vector3(r.y*sin(a),h,r.y*cos(a)))
+		if j:
+			for i in 16:
+				var panel := PackedVector3Array([previous[i],previous[i+1],row[i+1],row[i]])
+				var center := (panel[0]+panel[1]+panel[2]+panel[3])*0.25
+				var recess := PackedVector3Array()
+				for k in 4:
+					panel[k] = panel[k].lerp(center,0.036)
+					recess.append(panel[k]*Vector3(0.929,1.0,0.929))
+				sew(recess,panel,Color("896348"),METAL)
+				var col := tint(Color("99d8dc"),0.18)
+				quad(panel[0],panel[1],panel[2],panel[3],col,PLATE)
+				if i in [0,15] or rng.randf()<0.14:
+					var k := 0 if i == 0 else 1
+					cord([panel[k],panel[3-k]],0.0028,0.001, GOLD if i in [0,15] else MILK,LIVING,0.23,4)
+		previous = row
+	cord([Y*0.828,Y*0.901,Y*0.958-X*0.018,Y*0.989-X*0.061],0.023,0.016,IRON,METAL)
+	# The little branches in the amber face are raised, not decal lines.
+	for i in 9:
+		var a := TAU*i/9
+		var d := X*cos(a)+Y*sin(a)
+		var p := Y*0.405+Z*0.278
+		cord([p,p+d*0.04-X*0.008-Z*0.004,p+d*0.098-Z*0.028],0.0028,0.0006,MILK,LIVING,0.31,4)
+
+
+func _glass(kind: String) -> void:
+	var dark := kind=="fruit_dark"
+	var lamp := kind=="lantern"
+	painting = "characters/lantern" if lamp else "props/"+kind
+	projection = Vector4(1.83 if dark else (1.85 if lamp else 1.51),1,0.5,1)
+	var profile: Array
+	if lamp:
+		profile = [Vector2(0.103,0.149),Vector2(0.203,0.23),Vector2(0.328,0.256),
+			Vector2(0.464,0.224),Vector2(0.553,0.146),Vector2(0.6,0.144)]
+		turn(Vector3.ZERO,[Vector2(0,0),Vector2(0,0.18),Vector2(0.028,0.2),
+			Vector2(0.046,0.182),Vector2(0.119,0.184),Vector2(0.137,0.204),Vector2(0.146,0.143)],IRON,METAL)
+		turn(Vector3.ZERO,[Vector2(0.56,0.186),Vector2(0.608,0.164),Vector2(0.632,0.2),
+			Vector2(0.694,0.148),Vector2(0.74,0.069),Vector2(0.744,0.0)],IRON,METAL)
+		for h in [0.048,0.605,0.641]:
+			hoop(Y*h,X*0.186,Z*0.186,0.009,BRASS)
+		hoop(Y*0.802,X*0.068,Y*0.074,0.019,IRON)
+		hoop(Y*0.916,Z*0.04,Y*0.071,0.012,BRASS)
+		for s in [-1,1]:
+			cord([Vector3(s*0.168,0.091,0),Vector3(s*0.271,0.308,0),Vector3(s*0.17,0.58,0)],0.011,0.013,IRON,METAL)
+	elif dark:
+		profile = [Vector2(0,0),Vector2(0.06,0.159),Vector2(0.19,0.248),Vector2(0.34,0.271),
+			Vector2(0.46,0.241),Vector2(0.64,0.141),Vector2(0.785,0.107),Vector2(0.81,0)]
+	else:
+		profile = [Vector2(0,0),Vector2(0.061,0.136),Vector2(0.209,0.229),Vector2(0.318,0.299),
+			Vector2(0.446,0.316),Vector2(0.584,0.287),Vector2(0.719,0.192),Vector2(0.81,0)]
+	turn(Vector3.ZERO,profile,IRON if dark else AZURE,PLATE,0.0,28)
+	if not lamp:
+		cord([Y*0.772,Y*0.86,Y*0.953-X*0.025,Y*0.99-X*0.064],0.028,0.022,BARK if dark else BRASS,METAL)
+		leaf(Y*0.87,X*0.198-Y*0.061,Y*0.071,Z*0.042,IRON if dark else AZURE,GOLD if not dark else BARK)
+	var p := Vector3(0,0.226,0.254) if lamp else Vector3(0,0.23,0.259) if dark else Vector3(0,0.382,0.311)
+	bead(p,Vector3(0.026,0.056,0.015) if lamp else Vector3(0.035,0.041,0.012) * (0.45 if dark else 1.0),
+		Color("be4226") if dark else FLAME,GLASS,0.43 if dark else 1.24)
+
+
+func _seed() -> void:
+	turn(Vector3.ZERO,[Vector2(0,0.151),Vector2(0.045,0.264),Vector2(0.101,0.199),
+		Vector2(0.159,0.138),Vector2(0.195,0.202),Vector2(0.225,0.0)],IRON,METAL)
+	hoop(Y*0.094,X*0.221,Z*0.221,0.012,GOLD)
+	turn(Vector3.ZERO,[Vector2(0.173,0),Vector2(0.274,0.164),Vector2(0.411,0.181),
+		Vector2(0.576,0.094),Vector2(0.739,0)],FLAME,LIVING,0.42,13)
+	for i in 7:
+		var a := TAU*i/7
+		var u := Vector3(cos(a),0,sin(a))
+		var v := Y.cross(u)
+		leaf(Y*0.124+u*0.099,Y*(0.301+0.067*cos(a))+u*0.181,v*0.115,u*0.031,AZURE,ICE,0.13)
+		cord([Y*0.108+u*0.094,Y*0.28+u*0.212,Y*0.425+u*0.293],0.019,0.002,GOLD,METAL)
+	cord([Y*0.666,Y*0.803+X*0.02,Y*0.907-X*0.035],0.016,0.008,BARK)
+	leaf(Y*0.779,-X*0.193+Y*0.156,Y*0.073,Z*0.036,AZURE,ICE,0.24)
+	leaf(Y*0.844,X*0.162+Y*0.128,Y*0.061,Z*0.061,BRASS,GOLD,0.25)
+
+
+func _mirror() -> void:
+	var outline := PackedVector3Array([Vector3(-0.128,0.115,0),Vector3(-0.156,0.18,0),
+		Vector3(-0.163,0.813,0),Vector3(-0.124,0.913,0),Vector3(-0.04,0.949,0),
+		Vector3(0.075,0.916,0),Vector3(0.147,0.84,0),Vector3(0.156,0.178,0),Vector3(0.099,0.119,0)])
+	for i in outline.size():
+		for s in [-1,1]:
+			tri(outline[i-1],outline[i],Vector3(0,0.5,0.019*s),Color("123752"),PANE)
+	cord(outline,0.032,0.032,IRON,METAL,0.0,9,true)
+	for s in [-1,1]:
+		var lip := PackedVector3Array()
+		for p in outline:
+			lip.append(p.lerp(Y*0.5,0.095)+Z*0.024*s)
+		cord(lip,0.004,0.004,ICE,LIVING,0.39,6,true)
+		_roots(X*0.148*s,0.117,7)
+		for i in 7:
+			var p := Vector3(s*rng.randf_range(0.156,0.176),0.09+i*0.127,0)
+			bead(p,Vector3(0.044,0.078,0.046),tint(Color("635866"),0.19),MATTE,0.0,7)
+		for k in 3:
+			var path := PackedVector3Array()
+			for j in 29:
+				var t := j/28.0
+				var a := 18*t+k*TAU/3.0
+				var h := 0.02+0.951*t
+				var x := 0.166 + cos(a)*0.034 - 0.137*pow(t,12)
+				path.append(Vector3(x*s,h,sin(a)*0.043))
+			cord(path,0.027-k*0.006,0.006,tint(BARK.lightened(0.116),0.23),MATTE)
+	bead(Vector3(0,0.926,0.039),Vector3(0.042,0.06,0.031),ICE,LIVING,0.27,8)
+	hoop(Vector3(0,0.926,0.049),X*0.049,Y*0.058,0.007,BRASS)
+	cord([Vector3(-0.161,0.14,0),Vector3(0,0.076,0.027),Vector3(0.149,0.135,0)],0.029,0.021,BARK)
+
+
+func _arch() -> void:
+	var lime := Color("b29ba7")
+	var center := Y*0.541
+	for s: int in [-1,1]:
+		var foot := X*0.268*s
+		for i in 6:
+			slab(foot+Y*(0.047+i*0.09),Vector3(0.121,0.089,0.163),tint(lime),0.006)
+		for h in [0.033,0.106,0.476,0.535]:
+			slab(foot+Y*h,Vector3(0.173,0.038,0.198),lime.lightened(0.12),0.008)
+		for k in 4:
+			var pillar := foot + X*0.041*(1 if k%2 else -1) + Z*0.081*(1 if k<2 else -1)
+			turn(pillar,[Vector2(0.119,0.026),Vector2(0.151,0.017),Vector2(0.428,0.016),
+				Vector2(0.465,0.027)],lime.lightened(0.08),MATTE,0.0,8)
+		for i in 16:
+			var r := rng.randf_range(0.019,0.063)
+			var p := foot + Vector3(rng.randf_range(-0.056,0.131)*s,r*0.57,rng.randf_range(-0.12,0.12))
+			bead(p,Vector3(r*1.21,r,r),tint(lime.darkened(0.18),0.19),MATTE,0.0,7)
+	# True wedge-shaped voussoirs, including the deep projecting keystone.
+	for i in 17:
+		var rings := []
+		for a in [PI*(i+0.006)/17,PI*(i+0.994)/17]:
+			var u := X*cos(a)+Y*sin(a)*1.1
+			var depth := Z*(0.105 if i==8 else 0.081)
+			var outer := 0.391 if i==8 else rng.randf_range(0.32,0.337)
+			rings.append(PackedVector3Array([center+u*0.208-depth,center+u*outer-depth,
+				center+u*outer+depth,center+u*0.208+depth]))
+		sew(rings[0],rings[1],tint(lime))
+		for row: PackedVector3Array in rings:
+			quad(row[0],row[1],row[2],row[3],lime.darkened(0.18))
+	for s in [-1,1]:
+		for radius in [0.217,0.245,0.313]:
+			var curve := PackedVector3Array()
+			for j in 33:
+				var a := PI*j/32.0
+				curve.append(center + X*radius*cos(a)+Y*radius*1.1*sin(a)+Z*0.085*s)
+			cord(curve,0.009,0.009,MILK if radius<0.3 else BRASS)
+		for k in [-1,1]:
+			for i in 4:
+				var p := Vector3(k*0.017,0.87,0.103*s)
+				leaf(p,X*k*(0.041+i*0.028)+Y*(0.115-0.037*i),Y*0.031,Z*s*0.031,lime,MILK)
+		bead(Vector3(0,0.868,0.109*s),Vector3(0.026,0.048,0.013),AZURE,GLASS,0.16)
+
+
+func _gate() -> void:
+	for s in [-1,1]:
+		_roots(X*0.133*s,0.146,9)
+		for i in 9:
+			var path := PackedVector3Array()
+			for j in 23:
+				var t := j/22.0
+				var a := t*(11+i*0.4) + i*TAU/9
+				var spread := 0.147 + 0.054*pow(1-t,6) - 0.139*pow(t,8)
+				var x := spread*(0.65+0.32*sin(a)) if i<6 else spread*0.44*(1.0+sin(a))
+				path.append(Vector3(s*x,t,cos(a)*0.054*(1-t*t)))
+			cord(path,0.034 if i<6 else 0.016,0.004,tint(Color("b5a7ac") if i<6 else IRON,0.2))
+		cord([X*0.008*s,Y*0.337+X*0.012*s,Y*0.714+X*0.006*s,Y*0.994],0.013,0.004,MILK)
+	hoop(Vector3(0,0.44,0.089),X*0.063,Y*0.081,0.009,BRASS)
+	bead(Vector3(0,0.44,0.082),Vector3(0.032,0.055,0.017),ICE,GLASS,0.24,8)
+
+
+func _bell(p: Vector3, scale: float) -> void:
+	var shape := []
+	for q: Vector2 in [Vector2(0.076,0.369),Vector2(0.105,0.397),Vector2(0.16,0.329),
+			Vector2(0.25,0.281),Vector2(0.58,0.21),Vector2(0.698,0.166),
+			Vector2(0.755,0.086),Vector2(0.758,0),Vector2(0.68,0),Vector2(0.633,0.133),
+			Vector2(0.256,0.226),Vector2(0.079,0.308),Vector2(0.076,0.369)]:
+		shape.append(q*scale)
+	turn(p,shape,BRASS,METAL)
+	for ring: Vector2 in [Vector2(0.118,0.37),Vector2(0.194,0.309),Vector2(0.586,0.216),Vector2(0.64,0.196)]:
+		hoop(p+Y*ring.x*scale,X*ring.y*scale,Z*ring.y*scale,0.016*scale,GOLD)
+	cord([p+Y*0.072*scale,p+Y*0.65*scale],0.029*scale,0.021*scale,BARK,METAL)
+	bead(p+Y*0.076*scale,Vector3.ONE*0.084*scale,GOLD,METAL,0.22)
+	hoop(p+Y*0.838*scale,X*0.092*scale,Y*0.119*scale,0.028*scale,BRASS)
+	for i in 8:
+		var d := Vector3(sin(TAU*i/8),0,cos(TAU*i/8))
+		cord([p+(d*0.276+Y*0.29)*scale,p+(d*0.211+Y*0.58)*scale],0.015*scale,0.009*scale,GOLD,METAL)
+
+
+func _ring() -> void:
+	var p := Y*0.586
+	hoop(p,X*0.327,Y*0.327,0.056,BRASS,METAL,0.18,48)
+	for r in [0.285,0.371]:
+		hoop(p+Z*0.028,X*r,Y*r,0.012,GOLD,METAL,0.28,48)
+	for i in 16:
+		var a := TAU*i/16
+		var d := Vector3(sin(a),cos(a),0)
+		var u := Z.cross(d)
+		leaf(p+d*0.327-u*0.056+Z*0.051,u*0.108,d*0.029,Z*0.011,BRASS,GOLD,0.27)
+	_bell(Vector3.ZERO,0.244)
+	for s in [-1,1]:
+		leaf(Y*0.308+Z*0.06,X*0.168*s-Y*0.233,X*0.031,Z*0.051,Color("751329"),Color("d84131"))
+	bead(Y*0.252+Z*0.047,Vector3(0.043,0.053,0.037),Color("bb292d"))
+	hoop(Y*0.986,Z*0.04,Y*0.061,0.012,BRASS)
+
+
+func _candle(p: Vector3, h: float) -> void:
+	var bowl := []
+	for q: Vector2 in [Vector2(0,0),Vector2(0,0.201),Vector2(0.05,0.258),Vector2(0.179,0.302),
+			Vector2(0.21,0.344),Vector2(0.224,0.324),Vector2(0.115,0.18),Vector2(0.11,0)]:
+		bowl.append(q*h)
+	turn(p,bowl,Color("864732"),METAL,0,16)
+	hoop(p+Y*h*0.21,X*h*0.333,Z*h*0.333,0.013*h,BRASS)
+	turn(p,[Vector2(0.106,0.15)*h,Vector2(0.63,0.151)*h,Vector2(0.685,0.144)*h,
+		Vector2(0.651,0.09)*h,Vector2(0.64,0)*h],Color("efbf81"),MATTE,0.057,16)
+	for i in 8:
+		var d := Vector3(cos(i*TAU/8),0,sin(i*TAU/8))
+		var end := p + h*(d*0.148+Y*rng.randf_range(0.238,0.589))
+		var wax := MILK if i%3 else Color("554173")
+		cord([p+(d*0.134+Y*0.669)*h,p+(d*0.155+Y*0.613)*h,end],0.028*h,0.011*h,wax)
+		bead(end,Vector3(0.021,0.038,0.021)*h,wax,MATTE,0.0,6)
+	cord([p+Y*h*0.62,p+Y*h*0.751],0.009*h,0.008*h,IRON)
+	turn(p,[Vector2(0.702,0)*h,Vector2(0.744,0.051)*h,Vector2(0.812,0.055)*h,
+		Vector2(0.913,0.029)*h,Vector2(1,0)*h],FLAME,GLASS,1.85,10)
+	bead(p+(Y*0.793+Z*0.046)*h,Vector3(0.024,0.065,0.013)*h,MILK,GLASS,1.37,8)
+
+
+func _cage() -> void:
+	var verdigris := Color("618875")
+	turn(Vector3.ZERO,[Vector2(0,0),Vector2(0,0.22),Vector2(0.035,0.236),
+		Vector2(0.061,0.206),Vector2(0.115,0.198),Vector2(0.118,0)],BRASS,METAL)
+	turn(Vector3.ZERO,[Vector2(0.537,0.201),Vector2(0.614,0.182),Vector2(0.671,0.144),
+		Vector2(0.715,0.084),Vector2(0.728,0.04),Vector2(0.747,0.0)],verdigris,METAL)
+	for h in [0.056,0.117,0.528,0.566]:
+		hoop(Y*h,X*0.204,Z*0.204,0.009,GOLD)
+	for i in 20:
+		var a := TAU*i/20
+		var u := Vector3(sin(a),0,cos(a))
+		if i>=2 and i<=18:
+			cord([u*0.201+Y*0.113,u*0.201+Y*0.534],0.005,0.005,BRASS,METAL)
+		cord([u*0.202+Y*0.533,u*0.184+Y*0.615,u*0.147+Y*0.672,
+			u*0.088+Y*0.718,Y*0.752],0.004,0.003,GOLD,METAL)
+	# The little door is hanging open towards the viewer.
+	var hinge := Vector3(0.116,0.125,0.163)
+	var edge := Vector3(0.098,0,0.202)
+	var up := Y*0.329
+	cord([hinge,hinge+edge,hinge+edge+up,hinge+up],0.009,0.009,GOLD,METAL,0.0,6,true)
+	for i in range(1,5):
+		var start := hinge + edge*i/5.0
+		cord([start,start+up],0.004,0.004,BRASS,METAL)
+	bead(hinge+edge+up*0.47,Vector3.ONE*0.013,GOLD,METAL)
+	bead(Y*0.772,Vector3(0.045,0.057,0.045),BRASS,METAL)
+	for i in 4:
+		hoop(Y*(0.841+0.046*i),(X if i%2 else Z)*0.022,Y*0.032,0.005,BRASS,METAL,0.0,12)
+	_candle(Y*0.116,0.204)
+
+
+func _chime() -> void:
+	hoop(Y*0.92,X*0.069,Y*0.08,0.017,BRASS)
+	turn(Vector3.ZERO,[Vector2(0.727,0.289),Vector2(0.756,0.267),Vector2(0.828,0.096),
+		Vector2(0.853,0)],Color("598787"),METAL)
+	hoop(Y*0.735,X*0.288,Z*0.288,0.013,GOLD)
+	for i in 7:
+		var a := TAU*i/7
+		var center := Vector3(cos(a),0,sin(a))*0.237
+		var end := 0.145+i*0.039
+		cord([center+Y*0.737,center+Y*0.566],0.004,0.004,IRON)
+		turn(center,[Vector2(end,0.031),Vector2(end+0.032,0.024),
+			Vector2(0.578,0.025),Vector2(0.589,0.017),Vector2(0.598,0)],GOLD,METAL,0.14,10)
+		bead(center+Y*(end+0.034),Vector3(0.031,0.017,0.031),ICE,GLASS,0.24,8)
+	cord([Y*0.727,Y*0.028],0.005,0.005,BRASS)
+	bead(Y*0.148,Vector3(0.071,0.143,0.071),ICE,GLASS,0.48,7)
+
+
+func _vine() -> void:
+	var path := PackedVector3Array()
+	for i in 33:
+		var t := i/32.0
+		var p := Vector3(0.045*sin(t*12),1-t,0.027*cos(t*9))
+		path.append(p)
+		if i%2==0 and i>0 and i<30:
+			var u := X*(1 if i%4 else -1)
+			var end := p+u*rng.randf_range(0.039,0.076)-Y*0.044
+			cord([p,end],0.004,0.002,BARK)
+			leaf(end,u*0.043-Y*0.057,u*0.041+Y*0.022,Z*0.038,Color("554064"),Color("93ab93"))
+		if i%8 == 4:
+			var strand := PackedVector3Array()
+			for j in 17:
+				var u := j/16.0
+				strand.append(p+Vector3(0.061*sin(7*u)*u,-0.162*u+0.04*sin(12*u)*u,0.028*u))
+			cord(strand,0.0021,0.0006,BRASS,MATTE,0.0,4)
+	cord(path,0.018,0.001,Color("546360"))
+
+
+func _flower() -> void:
+	var center := Y*0.478
+	for i in 19:
+		var a := TAU*i/11 + (0.22 if i>=11 else 0.0)
+		var d := X*cos(a)+Y*sin(a)
+		var h := rng.randf_range(0.413,0.5) if i<11 else rng.randf_range(0.312,0.42)
+		var bend := Z*rng.randf_range(0.07,0.16)
+		leaf(center+(Z*0.053 if i>=11 else Vector3.ZERO),d*h,Z.cross(d)*0.146,bend,
+			Color("3b1b57"),tint(Color("b39add"),0.09),0.09)
+		cord([center+Z*0.053,center+d*h*0.34,center+d*h*0.87+bend*0.81],0.009,0.001,Color("a583c5"),MATTE,0.0,4)
+	bead(center+Z*0.087,Vector3(0.128,0.128,0.068),BRASS)
+	for i in 41:
+		var a := i*2.39996
+		var d := sqrt(i/41.0)
+		var p := center + (X*cos(a)+Y*sin(a))*d*0.138+Z*(0.173-d*0.04)
+		bead(p,Vector3(0.019,0.021,0.031),tint(GOLD if i%3 else FLAME),METAL,0.41,6)
+
+
+func _glint() -> void:
+	painting = "props/glint"
+	projection = Vector4(1.19,1.23,0.5,1.11)
+	var p := Y*0.493
+	bead(p,Vector3(0.391,0.407,0.331),FLAME,PLATE,0.39,9)
+	for i in 4:
+		var d := (Y if i%2 else X) * (1 if i<2 else -1)
+		var w := Z.cross(d)
+		var tip := p+d*(0.51 if i%2 else 0.464)
+		for s: int in [-1,1]:
+			var mid := p+Z*s*0.346
+			tri(mid,mid+w*0.053-d*0.012,tip,GOLD,GLASS,0.54)
+			tri(mid,tip,mid-w*0.053-d*0.012,MILK,GLASS,0.39)
+	bead(p,Vector3(0.079,0.092,0.354),GOLD,LIVING,0.91,8)
+
+
+func _amber() -> void:
+	painting = "props/shard"
+	projection = Vector4(1.21,1,0.5,1)
+	var prev := PackedVector3Array()
+	for j in 5:
+		var r: float = [0.0,0.289,0.398,0.231,0.0][j]
+		var p := Vector3(0.047*sin(j*4),j*0.25,0)
+		var row := circle(p,X*r,Z*r*0.72,7,j*0.344)
+		for i in 7:
+			if r>0:
+				row[i] += Y*rng.randf_range(-0.083,0.083)
+		if j:
+			for i in 7:
+				var c := tint(FLAME,0.23)
+				tri(prev[i-1],prev[i],row[i],c,PLATE,0.31)
+				tri(prev[i-1],row[i],row[i-1],tint(GOLD,0.24),PLATE,0.48)
+		prev = row
+
+
+func _moth(p: Vector3, scale: float, paint: Color) -> void:
+	for s in [-1,1]:
+		leaf(p,Vector3(0.131*s,0.114,0)*scale,Vector3(-0.056*s,0.069,0)*scale,
+			Z*0.058*scale,paint.darkened(0.2),paint)
+		leaf(p,Vector3(0.092*s,-0.118,0)*scale,Vector3(0.063*s,0.049,0)*scale,
+			Z*0.044*scale,paint.darkened(0.23),paint)
+		cord([p,p+Y*scale*0.069,p+Vector3(s*0.038,0.111,0.035)*scale],0.005*scale,0.001*scale,GOLD,METAL)
+	bead(p+Z*0.013*scale,Vector3(0.021,0.086,0.019)*scale,paint.lightened(0.15),METAL)
+
+
+func _seal() -> void:
+	var red := Color("ab2944")
+	var center := Y*0.299
+	turn(center,[Vector2(-0.048,0),Vector2(-0.037,0.217),Vector2(0,0.243),Vector2(0.037,0.206),
+		Vector2(0.048,0.0)],red,MATTE,0.037,32,Z)
+	var border := PackedVector3Array()
+	for i in 72:
+		var a := TAU*i/72
+		border.append(center + (X*cos(a)+Y*sin(a))*(0.23+0.011*sin(11*a))+Z*0.032)
+	cord(border,0.024,0.024,red.lightened(0.06),MATTE,0.0,8,true)
+	hoop(center+Z*0.043,X*0.195,Y*0.195,0.005,GOLD)
+	for i in 3:
+		var p := center + X*(i-1)*0.127 - Y*(0.23 if i==1 else 0.18)
+		cord([p,p-Y*(0.082+i*0.029)],0.024,0.008,red)
+		bead(p-Y*(0.082+i*0.029),Vector3(0.012,0.021,0.012),red)
+	for s in [-1,1]:
+		for i in 5:
+			var a := Vector3(s*(i+1)*0.029,1,0.033*sin(i*2.0))
+			var b := Vector3(s*i*0.029,1,0.033*sin((i-1)*2.0))
+			quad(center+Y*0.14+X*i*s*0.01-Z*0.037,center+Y*0.14+X*(i+1)*s*0.01-Z*0.037,
+				a,b,tint(Color("9b4d5d"),0.19))
+	_moth(center+Z*0.053,1.09,Color("e34c60"))
+
+
+func _paper(u: float, v: float) -> Vector3:
+	var x := (u-0.5)*(0.68+0.109*cos(v*TAU)) + 0.039*sin(v*8)
+	return Vector3(x,0.06+0.884*v-0.086*x+0.02*sin(8*u),
+		0.068*sin(v*TAU+u) + pow(absf(x)*2,3)*0.162 + 0.156*pow(1-v,13))
+
+
+func _page() -> void:
+	painting = "props/pressed_page"
+	projection = Vector4(1.15,1,0.5,1)
+	var last := PackedVector3Array()
+	for j in 21:
+		var row := PackedVector3Array()
+		for i in 15:
+			row.append(_paper(i/14.0,j/20.0))
+			if i and j:
+				quad(last[i-1],last[i],row[i],row[i-1],Color("ecc486"),PLATE,0.19)
+		if j==0 or j==20:
+			cord(row,0.011,0.008,Color("a66643"))
+		last = row
+	var stem := PackedVector3Array()
+	for i in 13:
+		stem.append(_paper(0.67-i*0.034,0.085+i*0.052)+Z*0.014)
+	cord(stem,0.005,0.003,BRASS)
+	for i in 15:
+		var a := TAU*i/15
+		var d := X*sin(a)+Y*cos(a)
+		leaf(stem[-1],d*0.093,Z.cross(d)*0.019,Z*0.03,BRASS,GOLD,0.22)
+	bead(stem[-1],Vector3(0.031,0.031,0.017),GOLD,METAL,0.35)
+
+
+func _desk() -> void:
+	var wood := Color("463560")
+	slab(Y*0.719,Vector3(1.29,0.091,0.604),wood,0.031)
+	slab(Y*0.643,Vector3(1.13,0.106,0.472),wood.darkened(0.14),0.02)
+	for s: int in [-1,1]:
+		for t: int in [-1,1]:
+			var axis := X*s*0.549+Z*t*0.211
+			cord([axis*1.04,axis*0.973+Y*0.123,axis*0.936+Y*0.341,axis*1.04+Y*0.51,axis+Y*0.688],
+				0.036,0.058,wood,MATTE,0.0,8)
+			bead(axis*1.04,Vector3(0.046,0.031,0.046),BRASS,METAL)
+		slab(Vector3(s*0.263,0.638,0.233),Vector3(0.452,0.104,0.059),wood.lightened(0.1),0.013)
+		bead(Vector3(s*0.263,0.638,0.279),Vector3.ONE*0.024,GOLD,METAL)
+	_candle(Vector3(0.278,0.763,-0.092),0.26)
+	turn(Vector3(-0.348,0.756,0.187),[Vector2(0,0.058),Vector2(0.068,0.074),
+		Vector2(0.102,0.036),Vector2(0.125,0.051)],BRASS,METAL)
+	cord([Vector3(-0.34,0.77,0.18),Vector3(-0.32,0.773,0.312),Vector3(-0.328,0.342,0.311)],
+		0.046,0.008,Color("cb693b"),METAL,0.31)
+	bead(Vector3(-0.328,0.332,0.311),Vector3(0.019,0.039,0.019),FLAME,METAL,0.19)
+	slab(Vector3(0,0.774,0.068),Vector3(0.33,0.014,0.288),MILK)
+	leaf(Vector3(0.083,0.787,0.187),Vector3(0.31,0.094,-0.048),Z*0.061,Y*0.037,BRASS,MILK)
+
+
+func _crib() -> void:
+	slab(Y*0.213,Vector3(0.748,0.058,0.455),MILK,0.016)
+	slab(Y*0.289,Vector3(0.705,0.126,0.412),Color("63386a"),0.039)
+	for s in [-1,1]:
+		for t in [-1,1]:
+			var p := Vector3(0.353*s,0,0.217*t)
+			cord([p,p+Y*0.63],0.019,0.022,MILK)
+			bead(p+Y*0.641,Vector3.ONE*0.031,MILK)
+		slab(Y*0.58+Z*s*0.216,Vector3(0.707,0.035,0.036),MILK)
+		slab(Y*0.58+X*s*0.353,Vector3(0.035,0.035,0.434),MILK)
+		for i in range(-4,5):
+			var p := Vector3(i*0.068,0.221,s*0.215)
+			cord([p,p+Y*0.361],0.011,0.009,MILK)
+			bead(p+Y*0.264,Vector3(0.013,0.046,0.013),MILK,MATTE,0.0,6)
+		for i in range(-2,3):
+			var p := Vector3(s*0.353,0.221,i*0.068)
+			cord([p,p+Y*0.361],0.011,0.009,MILK)
+	cord([Vector3(-0.34,0.56,0),Vector3(-0.34,0.771,0),Vector3(-0.221,0.885,0),
+		Vector3(0.039,0.952,0),Vector3(0.253,0.986,0)],0.009,0.005,BRASS,METAL)
+	for i in 5:
+		var p := Vector3(-0.194+i*0.108,0.723+sin(i*2)*0.065,0.018*cos(i*2))
+		cord([p,Vector3(p.x,0.892+i*0.024,0)],0.0018,0.0018,GOLD)
+		_moth(p,0.293,Color("d7add6"))
+	for i in 9:
+		var a := Vector3(0.027*i,0.613,0.234+0.011*sin(2*i))
+		var b := Vector3(0.027*(i+1),0.613,0.234+0.011*sin(2*i+2))
+		quad(a,b,b-Y*0.181,a-Y*0.181,tint(GOLD))
+		quad(a,b,b-Z*0.104,a-Z*0.104,tint(GOLD))
+
+
+# No billboarding. The old illustrations sit on folded linen or a convex
+# glass light; the lancets have a full-depth external stone and brass frame.
+func _relief(kind: String, width: float) -> void:
+	painting = "props/"+kind
+	projection = Vector4(1.0/width,1,0.5,1)
+	var pane := kind.begins_with("pane_")
+	var folds := kind in ["coat","letter","mural"]
+	var previous := PackedVector3Array()
+	for i in 17:
+		var t := i/16.0
+		var z := sin(PI*t)*0.052
+		if folds:
+			z += sin(17.0*t)*0.017
+		var p := Vector3(width*(t-0.5),0,z)
+		var row := PackedVector3Array([p,p+Y*0.45+Z*0.019,p+Y])
+		if i:
+			for j in 2:
+				quad(previous[j],previous[j+1],row[j+1],row[j],MILK,PAINT,0.61 if pane else 0.19)
+		previous = row
+	if pane:
+		for s: int in [-1,1]:
+			var p := X*(width*0.5-0.017)*s
+			var line := PackedVector3Array([p,p+Y*0.57])
+			for i in range(1,11):
+				var t := i/10.0
+				line.append(p*(1-t*t)+Y*(0.57+t*0.432))
+			cord(line,0.033,0.03,Color("756249"),MATTE,0.0,8)
+			for j in line.size():
+				line[j] += Z*0.032
+			cord(line,0.006,0.006,GOLD,METAL)
+		slab(Y*0.014,Vector3(width+0.068,0.053,0.136),BRASS,0.011,METAL)
+	elif kind == "coat":
+		slab(Vector3(-0.025,0.518,-0.025),Vector3(0.071,1.021,0.056),BARK)
+		cord([Vector3(-0.025,0.882,0),Vector3(-0.025,0.868,0.089),Vector3(0.041,0.902,0.086)],0.011,0.008,BRASS,METAL)
+	elif kind in ["mural","letter"]:
+		for s in [-1,1]:
+			slab(X*s*width*0.5+Y*0.5,Vector3(0.036,1.03,0.064),BRASS,0.009,METAL)
+			slab(Y*(0.5+s*0.493),Vector3(width,0.031,0.064),BRASS,0.009,METAL)

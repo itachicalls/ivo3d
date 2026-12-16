@@ -1,0 +1,148 @@
+extends "res://book/vellum.gd"
+## A mask for the keeper, a lamp for soot. The short-lived ring belongs
+## only to a sustained interaction, never to the keeper's health.
+
+var hp := -1
+var soot := 1.0
+var hint := ""
+var progress := -1.0
+var speaker := ""
+var line := ""
+var plate := ""
+var place := ""
+var _age := 0.0
+var _plate_age := 0.0
+var _hurt := 0.0
+
+
+func status(health: int, fuel: float, prompt: String, held: float) -> void:
+	if hp == health and soot == fuel and hint == prompt and progress == held:
+		return
+	if health < 0:
+		_hurt = 0.0
+	elif health < hp and not options.reduced_motion:
+		_hurt = 1.0
+	hp = health
+	soot = fuel
+	hint = prompt
+	progress = held
+	queue_redraw()
+
+
+func speak(who: String, text: String, panel: String) -> void:
+	speaker = who
+	line = text
+	if panel != plate:
+		# Don't retain a novel's worth of full-screen paintings on the GPU.
+		_paintings.erase("panels/" + plate)
+		plate = panel
+		_plate_age = 0.0
+	queue_redraw()
+
+
+func chapter(text: String) -> void:
+	place = text
+	_age = 0.0
+	queue_redraw()
+
+
+func talking() -> bool:
+	return not (speaker.is_empty() and line.is_empty() and plate.is_empty())
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if talking():
+		if not plate.is_empty() and _plate_age < 8.0 and not options.reduced_motion:
+			_plate_age += delta
+			queue_redraw()
+		return
+	if not place.is_empty():
+		_age += delta
+		if _age >= 5.0:
+			place = ""
+		queue_redraw()
+	if _hurt > 0.0:
+		_hurt = maxf(0.0, _hurt - delta * 1.8)
+		queue_redraw()
+
+
+func _draw() -> void:
+	if talking():
+		_dialogue()
+		return
+	if hp >= 0:
+		_porcelain()
+		_prompt()
+	if not place.is_empty():
+		var opacity := smoothstep(0.0, 0.72, _age) * (1.0 - smoothstep(3.3, 5.0, _age))
+		var pos := Vector2(800, 111)
+		paint(POOL, pos, Vector2(1980, 325), Color(NIGHT, opacity))
+		paint(MOTH, pos - Vector2(0, 54), Vector2(40, 35), Color(GOLD, opacity))
+		ink(place, pos, 57, Color(IVORY, opacity), true, 1080)
+
+
+func _porcelain() -> void:
+	var pos := bounds.position + Vector2(84, 80)
+	var strength := clampf(soot, 0.0, 1.0)
+	var scar := clampf((4 - hp) / 4.0, 0.0, 1.0)
+	paint(POOL, pos + Vector2(35, 8), Vector2(530, 347), Color(NIGHT, 0.91))
+	paint("ui/mask", pos, Vector2(106, 106), Color.WHITE.lerp(Color("e3a288"), scar * 0.65))
+	paint("ui/cracks", pos, Vector2(106, 106), Color(Color.WHITE, minf(1.0, scar + _hurt)))
+	for i in 4:
+		var spark := pos + Vector2((i - 1.5) * 19, 57 - absf(i - 1.5) * 5)
+		paint(GLINT, spark, Vector2(17, 22), Color(Color.WHITE, 1.0 if i < hp else 0.16))
+	var wick := pos + Vector2(73, 24)
+	paint("characters/lantern", wick - Vector2(0, 26), Vector2(58, 110),
+		Color.WHITE.lerp(Color("443750"), 1.0 - strength))
+	paint("ui/cookie", wick, Vector2.ONE * (30.0 + strength * 126.0), Color(GOLD, strength * 0.81))
+	if options.contrast or options.large_text or strength < 0.21:
+		ink("Soot   %d%%" % roundi(100 * strength), wick + Vector2(33, 0),
+			32 if options.large_text else 27, GOLD, true, 220, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _prompt() -> void:
+	if hint.is_empty() and progress < 0.0:
+		return
+	var pos := Vector2(800.0, bounds.end.y - 95.0)
+	if options.contrast:
+		draw_rect(Rect2(bounds.position.x, pos.y - 62, bounds.size.x, 125), Color(NIGHT, 0.89))
+	paint(POOL, pos, Vector2(2370, 308), Color(NIGHT, 0.97))
+	if progress >= 0.0:
+		var ring := pos - Vector2(0, 108)
+		var amount := clampf(progress, 0.0, 1.0)
+		paint(POOL, ring, Vector2(187, 159), Color(NIGHT, 0.88))
+		draw_arc(ring, 40, 0, TAU, 64, Color(IVORY, 0.32), 2.0, true)
+		draw_arc(ring, 40, -PI / 2, TAU * amount - PI / 2, 64, GOLD, 4.0, true)
+		ink("%d%%" % roundi(amount * 100), ring, 26, IVORY)
+	passage(hint, pos, Vector2(1190, 116), 45 if options.large_text else 36)
+
+
+func _dialogue() -> void:
+	var art := "panels/" + plate
+	if not plate.is_empty() and painting(art):
+		draw_rect(bounds, NIGHT)
+		var zoom := 1.0 + 0.034 * smoothstep(0.0, 8.0, _plate_age)
+		paint(art, CENTER, CENTER * 2.0 * zoom)
+	else:
+		draw_rect(Rect2(bounds.position, Vector2(bounds.size.x, 51)), Color(NIGHT, 0.84))
+	if line.is_empty() and speaker.is_empty():
+		return
+	var deep: bool = options.contrast or options.large_text or line.length() > 152
+	var top := 577.0 if deep else 659.0
+	var center := (top + 900.0) * 0.5
+	paint(POOL, Vector2(800, center), Vector2(2650, 575), Color(NIGHT, 0.96))
+	draw_rect(Rect2(bounds.position.x, top, bounds.size.x, bounds.end.y - top),
+		Color(NIGHT, 0.95 if options.contrast else 0.76))
+	var margin := 12.0
+	if not speaker.is_empty():
+		ink(speaker, Vector2(800, top + 37), 43 if options.large_text else 35, GOLD, true, 1050)
+		margin = 70.0
+	else:
+		rule(Vector2(800, top), 145)
+	var height := 879.0 - top - margin
+	passage(line, Vector2(800, top + margin + height * 0.5), Vector2(1260, height),
+		50 if options.large_text else 40, speaker.is_empty())
+	ink("E   /   A", Vector2(1480, 848), 25, GOLD)
+	paint(MOTH, Vector2(1480, 807), Vector2(41, 36), GOLD)
