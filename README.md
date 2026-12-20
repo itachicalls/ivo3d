@@ -6,6 +6,8 @@ Standalone third-person Windows playtest. This directory is a separate Git repos
 
 Run `build\Ivo-3D-Spillways\IVO.exe` or extract `build\Ivo-3D-Spillways.zip` before launching. Keep all files together. See `PLAY.txt` for controls. Begin at the Conservatory, listen to Maren, follow the moths and use E at the east arch. Return to the hearth after each country; the mural and the Loom-Moth change with the story.
 
+The public site is the same game in a browser. Vercel builds the Web preset into `web/` on each deploy; that folder is not committed. The page needs the cross-origin isolation headers in `vercel.json`. Browser play uses the compatibility renderer, so lighting is simpler than the Windows build, and a desktop browser is the intended client. The pack is about 250 MB.
+
 Spillways adds a crossing in each of the seven countries. The new sequences start beyond the old landings in Descent, Cage Loft, Ink, Ribs, Salt, Nursery and Canopy. Try both sides of the Sapworks, stand over the Tidemill rosette and watch the iron bells before crossing. The flower's walking path continues to the eye. Old return doors and the three endings still work. Still pages skips the long fall and holds the exploration camera during seal and encounter close-ups.
 
 Rainkeeper adds a left-hand grip to all vines and golden rings. Space catches, a second Space queues release. Still pages disables the tracking arc and hit kick. Listen at the far end of the Descent bell rail with the scale. Watch for the Quillback at the Ink desk: leap the line, move aside or interrupt with light.
