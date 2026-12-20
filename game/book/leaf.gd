@@ -139,6 +139,9 @@ func _adjust(id: String, direction: int) -> void:
 
 func _apply_picture() -> void:
 	var viewport := get_viewport()
-	viewport.scaling_3d_scale = 1.0 if options.quality else 0.75
-	viewport.msaa_3d = Viewport.MSAA_4X if options.quality else Viewport.MSAA_DISABLED
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if options.quality else Viewport.SCREEN_SPACE_AA_DISABLED
+	var web := OS.has_feature("web")
+	# MSAA, SMAA and an HDR buffer fail closed on WebGL and present black.
+	viewport.use_hdr_2d = not web
+	viewport.scaling_3d_scale = 0.75 if web else (1.0 if options.quality else 0.75)
+	viewport.msaa_3d = Viewport.MSAA_DISABLED if web or not options.quality else Viewport.MSAA_4X
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if web or not options.quality else Viewport.SCREEN_SPACE_AA_SMAA

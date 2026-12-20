@@ -72,10 +72,12 @@ func look(eye:Vector3, target:Vector3, fov:=38.0, focus_distance:=0.0, blur:=0.1
 	var distance := focus_distance if focus_distance > 0 else eye.distance_to(target)
 	var depth := maxf(0.14,distance*0.18)
 	optics.dof_blur_amount = clampf(blur,0,0.42)
-	optics.dof_blur_far_enabled = fine and blur > 0.0
+	# Depth of field is a Forward+ effect. On the web renderer it clears the picture.
+	var soft := fine and blur > 0.0 and not OS.has_feature("web")
+	optics.dof_blur_far_enabled = soft
 	optics.dof_blur_far_distance = distance + depth
 	optics.dof_blur_far_transition = maxf(0.6,distance*0.85)
-	optics.dof_blur_near_enabled = fine and blur > 0.0 and distance > 0.65
+	optics.dof_blur_near_enabled = soft and distance > 0.65
 	optics.dof_blur_near_distance = maxf(0.05,distance-depth)
 	optics.dof_blur_near_transition = maxf(0.4,distance*0.44)
 

@@ -203,9 +203,15 @@ func reflect(incoming: Vector3) -> Vector3:
 
 
 func _input(event: InputEvent) -> void:
-	if not enabled or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not enabled:
 		return
-	if event is InputEventMouseMotion:
+	var looking := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	# The browser build keeps the cursor visible. Drag to look.
+	if OS.has_feature("web"):
+		looking = event is InputEventMouseMotion and event.button_mask != 0
+	if not looking and not (OS.has_feature("web") and event is InputEventMouseButton):
+		return
+	if event is InputEventMouseMotion and looking:
 		_mouse += event.screen_relative
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:

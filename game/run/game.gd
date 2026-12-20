@@ -63,8 +63,11 @@ func _options() -> void:
 	p.invert_y = book.options.invert_y
 
 func _mouse(visible:bool) -> void:
-	if not qa:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
+	if qa or OS.has_feature("web"):
+		# Pointer lock in a browser replaces the canvas with a black frame.
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
 
 func _input(event:InputEvent) -> void:
 	if event is InputEventJoypadButton:
